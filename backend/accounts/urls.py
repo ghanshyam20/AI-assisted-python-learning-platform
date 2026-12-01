@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .user_management import ManagedUsersView
+
 from .views import (
     CSRFTokenView,
     CurrentUserView,
@@ -14,4 +16,5 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", CurrentUserView.as_view(), name="current-user"),
+    path("manage/users/", ManagedUsersView.as_view(), name="managed-users"),
 ]
