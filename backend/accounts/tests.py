@@ -186,3 +186,52 @@ class AuthenticationTests(APITestCase):
         self.assertFalse(
             User.objects.filter(email="new@example.com").exists()
         )
+
+
+class ManagedUsersTests(APITestCase):
+    """Protect account data and keep the API contract stable for the frontend."""
+
+    def setUp(self):
+        self.url = reverse("managed-users")
+        self.staff = User.objects.create_user(
+            email="staff@example.com", password="StrongPassword123!",
+            first_name="Casey", is_staff=True,
+        )
+        self.student = User.objects.create_user(
+            email="student@example.com", password="StrongPassword123!",
+            first_name="Robin",
+        )
+
+    def test_active_staff_can_list_registered_users(self):
+        self.client.force_login(self.staff)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsInstance(response.data, list)
+        self.assertEqual(len(response.data), 2)
+        self.assertEqual(
+            set(response.data[0].keys()),
+            {"id", "email", "first_name", "last_name", "is_active",
+             "is_staff", "date_joined"},
+        )
+        self.assertEqual(
+            {user["email"] for user in response.data},
+            {"staff@example.com", "student@example.com"},
+        )
+        self.assertNotIn("password", response.data[0])
+
+    def test_student_cannot_list_users(self):
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+
+    def test_anonymous_cannot_list_users(self):
+        self.assertIn(self.client.get(self.url).status_code, (401, 403))
+
+    def test_inactive_staff_cannot_list_users(self):
+        self.staff.is_active = False
+        self.staff.save(update_fields=["is_active"])
+        self.client.force_login(self.staff)
+        self.assertIn(self.client.get(self.url).status_code, (401, 403))
+
+    def test_post_is_not_allowed(self):
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.post(self.url, {}, format="json").status_code, 405)
