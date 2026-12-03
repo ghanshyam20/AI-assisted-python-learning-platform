@@ -4,6 +4,7 @@ const AdminDashboard = lazy(
   () => import("./features/admin/AdminDashboard")
 );
 import { LessonPage } from './features/lessons/LessonPage'
+import { StudentAccountPage } from './features/account/StudentAccountPage'
 import { BrowserRouter, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import {
@@ -12,6 +13,7 @@ import {
   Code2,
   LayoutDashboard,
   TrendingUp,
+  UserRound,
 } from 'lucide-react'
 
 import { LandingPage } from './features/landing/LandingPage'
@@ -35,6 +37,7 @@ const studentNavigation = [
   { path: '/lessons', label: 'Lessons', icon: BookOpen },
   { path: '/practice', label: 'Practice', icon: Code2 },
   { path: '/progress', label: 'My Progress', icon: TrendingUp },
+  { path: '/account', label: 'My Account', icon: UserRound },
 ]
 
 function StudentLayout({ children }: { children: React.ReactNode }) {
@@ -122,6 +125,11 @@ function App() {
         <Route
           path="/progress"
           element={<StudentLayout><Progress /></StudentLayout>}
+        />
+
+        <Route
+          path="/account"
+          element={<StudentLayout><StudentAccountPage /></StudentLayout>}
         />
 
         {/* Only authenticated Django staff may access content management. */}
