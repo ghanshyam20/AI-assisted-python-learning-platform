@@ -13,7 +13,7 @@ class AIQuotaExceeded(Exception):
 
 def reserve_ai_request(student):
     student_limit = int(
-        os.getenv("AI_REQUESTS_PER_STUDENT_DAY", "5")
+        os.getenv("AI_REQUESTS_PER_STUDENT_DAY", "30")
     )
     project_limit = int(
         os.getenv("AI_REQUESTS_PROJECT_DAY", "100")

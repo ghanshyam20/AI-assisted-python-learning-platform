@@ -29,3 +29,6 @@ coverage/
 *.log
 
 /backend.env
+
+# Local Judge0 credentials
+/infrastructure/judge0/judge0.conf

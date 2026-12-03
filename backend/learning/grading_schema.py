@@ -1,0 +1,84 @@
+"""Validate the structure of generated Python assessment tests."""
+
+
+class InvalidGradingSchema(ValueError):
+    pass
+
+
+def validate_test_cases(test_cases):
+    """Return a validated grading mode without executing student code."""
+
+    if not isinstance(test_cases, list) or not test_cases:
+        raise InvalidGradingSchema("At least one test case is required.")
+
+    if len(test_cases) > 10:
+        raise InvalidGradingSchema("Too many test cases.")
+
+    modes = set()
+
+    for case in test_cases:
+        if not isinstance(case, dict):
+            raise InvalidGradingSchema("Each test case must be an object.")
+
+        mode = case.get("type", "output")
+        modes.add(mode)
+
+        if mode == "output":
+            if not isinstance(case.get("expected_output"), str):
+                raise InvalidGradingSchema("Output test requires expected_output.")
+
+            # Accept only concept checks that our grader can enforce.
+            concepts = case.get("required_concepts", [])
+            if not isinstance(concepts, list) or len(concepts) > 5:
+                raise InvalidGradingSchema("Invalid required concepts.")
+
+            for concept in concepts:
+                if not isinstance(concept, dict):
+                    raise InvalidGradingSchema("Invalid concept definition.")
+                if set(concept) != {"type", "name"}:
+                    raise InvalidGradingSchema("Unsupported concept fields.")
+                if concept["type"] not in ("variable_assignment", "int_conversion", "float_conversion", "str_conversion"):
+                    raise InvalidGradingSchema("Unsupported Python concept.")
+
+                name = concept["name"]
+                if not isinstance(name, str) or not name.isidentifier():
+                    raise InvalidGradingSchema("Invalid variable name.")
+
+        elif mode == "variable_print_types":
+            if len(test_cases) != 1:
+                raise InvalidGradingSchema("Variable tests require one case.")
+
+            variables = case.get("variables")
+            if not isinstance(variables, list) or not 1 <= len(variables) <= 5:
+                raise InvalidGradingSchema("Invalid variable requirements.")
+
+            names = set()
+            for variable in variables:
+                if not isinstance(variable, dict) or set(variable) != {"name", "type"}:
+                    raise InvalidGradingSchema("Invalid variable definition.")
+
+                name = variable["name"]
+                if not isinstance(name, str) or not name.isidentifier() or name in names:
+                    raise InvalidGradingSchema("Invalid variable name.")
+
+                if variable["type"] not in ("str", "int", "float"):
+                    raise InvalidGradingSchema("Unsupported variable type.")
+
+                names.add(name)
+
+        elif mode == "function":
+            if (
+                not isinstance(case.get("function_name"), str)
+                or not case["function_name"].isidentifier()
+                or not isinstance(case.get("args"), list)
+                or not isinstance(case.get("expected"), (str, int, float, bool, list, dict, type(None)))
+            ):
+                raise InvalidGradingSchema("Invalid function test case.")
+
+        else:
+            raise InvalidGradingSchema("Unsupported test type.")
+
+    if len(modes) != 1:
+        raise InvalidGradingSchema("Mixed test types are not supported.")
+
+    return modes.pop()
