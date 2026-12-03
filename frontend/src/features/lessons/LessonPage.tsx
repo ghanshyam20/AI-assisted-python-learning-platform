@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { LessonContent } from './LessonContent'
 import { LessonTipCard } from './LessonTipCard'
 import { LessonNavigation } from './LessonNavigation'
 import { LessonAIAssistant } from './LessonAIAssistant'
 import { PythonEditor } from './components/PythonEditor'
-import { generateExercise, type GeneratedExercise } from '../practice/practiceApi'
+import { lessonExerciseApi, type LessonExercise, type LessonExerciseHint, type LessonExerciseSubmission, type LessonExerciseHistory } from './lessonExerciseApi'
 import { learningApi, type Chapter, type Lesson, type PageBlock } from './learningApi'
 import './LessonPage.css'
 import SafeRichText from './SafeRichText'
@@ -56,9 +56,27 @@ export function LessonPage() {
   const [pageIndex, setPageIndex] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [generatedExercise, setGeneratedExercise] = useState<GeneratedExercise | null>(null)
+  const [generatedExercise, setGeneratedExercise] = useState<LessonExercise | null>(null)
   const [generatingExercise, setGeneratingExercise] = useState(false)
   const [exerciseError, setExerciseError] = useState('')
+  const [switchingVariant, setSwitchingVariant] = useState(false)
+  const [saveStatus, setSaveStatus] = useState('')
+  const [revealingHint, setRevealingHint] = useState(false)
+  const [revealedHints, setRevealedHints] = useState<LessonExerciseHint[]>([])
+  const [submittingAnswer, setSubmittingAnswer] = useState(false)
+  const [submissionResult, setSubmissionResult] = useState<LessonExerciseSubmission | null>(null)
+  const [loadingNextExercise, setLoadingNextExercise] = useState(false)
+  const [exerciseHistory, setExerciseHistory] = useState<LessonExerciseHistory | null>(null)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyError, setHistoryError] = useState('')
+  const [showAttempts, setShowAttempts] = useState(false)
+  const latestEditorCode = useRef<string | null>(null)
+  const pendingCode = useRef<string | null>(null)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  const exerciseRef = useRef<LessonExercise | null>(null)
+  const slugRef = useRef(slug)
+  slugRef.current = slug
 
   useEffect(() => {
     if (!slug) {
@@ -71,6 +89,13 @@ export function LessonPage() {
     setError('')
     setPageIndex(0)
     setGeneratedExercise(null)
+    exerciseRef.current = null
+    pendingCode.current = null
+    latestEditorCode.current = null
+    setExerciseHistory(null)
+    setSubmissionResult(null)
+    setRevealedHints([])
+    setShowAttempts(false)
     setExerciseError('')
     Promise.all([learningApi.lesson(slug), learningApi.chapters()])
       .then(([lessonData, chapterData]) => {
@@ -86,6 +111,76 @@ export function LessonPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [slug])
+
+  useEffect(() => {
+    if (!slug) return
+
+    let active = true
+    setHistoryLoading(true)
+    setHistoryError('')
+
+    async function restoreExercise() {
+      try {
+        const history = await lessonExerciseApi.history(slug!)
+        if (!active) return
+
+        setExerciseHistory(history)
+
+        // A saved progress record means this slot was already opened.
+        // Never generate a new exercise just because the page refreshed.
+        const existingSlot = history.slots.find(
+          (item) => item.slot === history.current_slot,
+        )
+
+        if (!existingSlot) return
+
+        const exercise = await lessonExerciseApi.load(
+          slug!,
+          history.current_slot,
+        )
+
+        if (!active) return
+
+        exerciseRef.current = exercise
+        pendingCode.current = null
+        latestEditorCode.current = null
+        setGeneratedExercise(exercise)
+        setRevealedHints([])
+        setSaveStatus('')
+      } catch (err) {
+        if (!active) return
+        setHistoryError(
+          err instanceof Error
+            ? err.message
+            : 'Could not restore exercise progress.',
+        )
+      } finally {
+        if (active) setHistoryLoading(false)
+      }
+    }
+
+    void restoreExercise()
+
+    return () => {
+      active = false
+    }
+  }, [slug])
+
+  async function refreshExerciseHistory() {
+    if (!slug) return
+
+    try {
+      const history = await lessonExerciseApi.history(slug)
+      setExerciseHistory(history)
+      setHistoryError('')
+    } catch (err) {
+      setHistoryError(
+        err instanceof Error
+          ? err.message
+          : 'Could not refresh exercise history.',
+      )
+    }
+  }
 
   if (loading || (lesson && lesson.slug !== slug && !error)) {
     return <section className="lesson-page"><p role="status">Loading lesson...</p></section>
@@ -105,20 +200,241 @@ export function LessonPage() {
   const hasPages = pages.length > 0
 
   async function handleGenerateLessonExercise() {
-    if (generatingExercise || !slug) return
+    if (generatingExercise || switchingVariant || !slug) return
     setGeneratingExercise(true)
     setExerciseError('')
     try {
-      const result = await generateExercise({
-        topic: 'introduction',
-        difficulty: 'beginner',
-        lesson_slug: slug,
-      })
+      // Save the current answer before reloading the lesson exercise.
+      await savePendingCode()
+      // Continue the first incomplete slot. Variant changes stay
+      // inside that slot and never unlock the next exercise.
+      const history = await lessonExerciseApi.history(slug)
+      setExerciseHistory(history)
+      const result = await lessonExerciseApi.load(
+        slug,
+        history.current_slot,
+      )
+      exerciseRef.current = result
+      pendingCode.current = null
+      latestEditorCode.current = null
+      setSubmissionResult(null)
+      setRevealedHints([])
+      setSaveStatus('')
       setGeneratedExercise(result)
     } catch (err) {
       setExerciseError(err instanceof Error ? err.message : 'Exercise generation failed.')
     } finally {
       setGeneratingExercise(false)
+    }
+  }
+
+  function savePendingCode(): Promise<void> {
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+
+    const codeToSave = pendingCode.current
+    const exercise = exerciseRef.current
+    const currentSlug = slugRef.current
+
+    // Completed exercises are read-only for autosave; submission already stored the code.
+    if (exercise?.completed) {
+      pendingCode.current = null
+      setSaveStatus('')
+      return Promise.resolve()
+    }
+    if (codeToSave === null || !exercise || !currentSlug) {
+      return saveQueue.current
+    }
+
+    pendingCode.current = null
+
+    const save = saveQueue.current.then(async () => {
+      // A queued save may start after a successful submission.
+      if (exerciseRef.current?.completed) return
+      await lessonExerciseApi.saveCode(
+        currentSlug,
+        exercise.slot,
+        exercise.id,
+        codeToSave,
+      )
+    })
+
+    saveQueue.current = save.catch(() => {})
+    setSaveStatus('Saving...')
+
+    return save.then(() => {
+      if (pendingCode.current === null) {
+        setSaveStatus('Saved')
+      } else {
+        setSaveStatus('Unsaved changes')
+      }
+    }).catch((error: unknown) => {
+      if (pendingCode.current === null) {
+        pendingCode.current = codeToSave
+      }
+      setSaveStatus('Save failed — retry required')
+      throw error
+    })
+  }
+
+  function handleExerciseCodeChange(updatedCode: string) {
+    if (exerciseRef.current?.completed) return
+    // Keep the latest editor text independently of the autosave queue.
+    latestEditorCode.current = updatedCode
+    pendingCode.current = updatedCode
+    setSaveStatus('Unsaved changes')
+
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+
+    saveTimer.current = setTimeout(() => {
+      void savePendingCode().catch(() => {
+        setExerciseError('Unable to save your code. Please try again.')
+      })
+    }, 1000)
+  }
+
+  async function handleSubmitAnswer() {
+    if (!slug || !generatedExercise || submittingAnswer || switchingVariant) return
+    if (generatedExercise.completed || revealingHint || loadingNextExercise) return
+
+    setSubmittingAnswer(true)
+    setExerciseError('')
+    setSubmissionResult(null)
+
+    try {
+      // Read the latest Monaco code, even when autosave has cleared its queue.
+      const currentCode = latestEditorCode.current ??
+        generatedExercise.saved_code ??
+        generatedExercise.starter_code
+
+      const result = await lessonExerciseApi.submitAnswer(
+        slug,
+        generatedExercise.slot,
+        currentCode,
+      )
+
+      setSubmissionResult(result)
+
+      // Every submission, including an incorrect answer, is saved
+      // by the backend and should appear in My Attempts.
+      void refreshExerciseHistory()
+
+      if (result.passed) {
+        // Stop delayed saves before the backend marks this slot read-only.
+        if (saveTimer.current) clearTimeout(saveTimer.current)
+        saveTimer.current = null
+        pendingCode.current = null
+        if (exerciseRef.current) exerciseRef.current = {
+          ...exerciseRef.current,
+          completed: true,
+          xp_awarded: result.xp_awarded,
+        }
+        setSaveStatus('')
+        setGeneratedExercise((current) =>
+          current
+            ? { ...current, completed: true, xp_awarded: result.xp_awarded }
+            : current,
+        )
+      }
+    } catch (error) {
+      setExerciseError(
+        error instanceof Error ? error.message : 'Unable to submit your answer.',
+      )
+    } finally {
+      setSubmittingAnswer(false)
+    }
+  }
+
+  async function handleNextExercise() {
+    if (!slug || !generatedExercise || loadingNextExercise) return
+    if (!generatedExercise.completed || generatedExercise.slot >= 6) return
+
+    setLoadingNextExercise(true)
+    setExerciseError('')
+
+    try {
+      // The backend verifies that the previous exercise was completed
+      // before allowing access to the next slot.
+      const result = await lessonExerciseApi.load(
+        slug,
+        generatedExercise.slot + 1,
+      )
+
+      void refreshExerciseHistory()
+      exerciseRef.current = result
+      pendingCode.current = null
+      latestEditorCode.current = null
+      setGeneratedExercise(result)
+      setSubmissionResult(null)
+      setRevealedHints([])
+      setSaveStatus('')
+    } catch (error) {
+      setExerciseError(
+        error instanceof Error
+          ? `Exercise ${generatedExercise.slot + 1} is not ready yet: ${error.message}`
+          : 'Unable to prepare the next exercise. Please try again.',
+      )
+    } finally {
+      setLoadingNextExercise(false)
+    }
+  }
+
+  async function handleRevealHint() {
+    if (!slug || !generatedExercise || revealingHint || switchingVariant) return
+    if (generatedExercise.completed || generatedExercise.hint_level >= 3) return
+
+    setRevealingHint(true)
+    setExerciseError('')
+
+    try {
+      const result = await lessonExerciseApi.revealHint(
+        slug,
+        generatedExercise.slot,
+      )
+
+      // The server owns hint progression and the resulting XP ceiling.
+      setGeneratedExercise((current) =>
+        current ? { ...current, hint_level: result.hint_level } : current,
+      )
+      setRevealedHints((current) => [...current, result])
+    } catch (error) {
+      setExerciseError(
+        error instanceof Error ? error.message : 'Unable to reveal hint.',
+      )
+    } finally {
+      setRevealingHint(false)
+    }
+  }
+
+  async function handleSwitchVariant(variant: number) {
+    if (!slug || !generatedExercise || switchingVariant || generatingExercise) return
+    if (generatedExercise.completed || variant === generatedExercise.variant_number) return
+
+    setSwitchingVariant(true)
+    setExerciseError('')
+
+    try {
+      await savePendingCode()
+      const result = await lessonExerciseApi.switchVariant(
+        slug,
+        generatedExercise.slot,
+        variant,
+      )
+      exerciseRef.current = result
+      pendingCode.current = null
+      latestEditorCode.current = null
+      setSubmissionResult(null)
+      setRevealedHints([])
+      setSaveStatus('')
+      setGeneratedExercise(result)
+    } catch (err) {
+      setExerciseError(
+        err instanceof Error ? err.message : 'Unable to switch question.',
+      )
+    } finally {
+      setSwitchingVariant(false)
     }
   }
 
@@ -167,34 +483,191 @@ export function LessonPage() {
         </>
       )}
 
-      <LessonAIAssistant
-        slug={slug || ''}
-        pageId={hasPages ? pages[pageIndex]?.id : undefined}
-      />
+      {!generatedExercise && (
+        <div id="lesson-ai-assistant">
+          <LessonAIAssistant
+            slug={slug || ''}
+            pageId={hasPages ? pages[pageIndex]?.id : undefined}
+          />
+        </div>
+      )}
       {showPractice && (<>
       {(
         <section aria-label="Lesson coding exercise" style={{ marginTop: 28 }}>
           <div className="lesson-page__challenge">
             <span className="lesson-page__eyebrow">AI-ASSISTED PRACTICE</span>
             <h2>Apply what you learned</h2>
-            <p>Generate a beginner Python challenge based on this lesson. Run your code and reveal hints if you need help.</p>
-            <button type="button" onClick={() => void handleGenerateLessonExercise()} disabled={generatingExercise}>
-              {generatingExercise ? 'Generating exercise...' : 'Generate AI exercise for this lesson'}
-            </button>
+            <p>Solve six Python exercises based on this lesson. Run your code, submit your answer, and ask for a hint when needed.</p>
+            {!generatedExercise && <div className="lesson-page__practice-actions">
+              <button
+                type="button"
+                className="lesson-page__generate-button"
+                onClick={() => void handleGenerateLessonExercise()}
+                disabled={generatingExercise || switchingVariant}
+              >
+                <Sparkles size={18} />
+                {generatingExercise
+                  ? 'Preparing your exercise...'
+                  : exerciseHistory?.all_completed
+                    ? 'Review completed exercises'
+                    : exerciseHistory?.slots.length
+                      ? `Continue Exercise ${exerciseHistory.current_slot}`
+                      : 'Generate AI Exercise'}
+              </button>
+
+
+            </div>}
             {exerciseError && <p role="alert">{exerciseError}</p>}
           </div>
           {generatedExercise ? (
             <div style={{ marginTop: 18 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+                <h3>Exercise {generatedExercise.slot} of 6</h3>
+                <div className="lesson-page__exercise-stats">
+                  {generatedExercise.completed ? (
+                    <strong>{generatedExercise.xp_awarded} XP earned</strong>
+                  ) : (
+                    <span>In progress</span>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <button
+                  type="button"
+                  className="lesson-page__another-question"
+                  onClick={() => {
+                    const nextVariant = generatedExercise.variant_number % 3 + 1
+                    void handleSwitchVariant(nextVariant)
+                  }}
+                  disabled={
+                    switchingVariant ||
+                    generatingExercise ||
+                    revealingHint ||
+                    generatedExercise.completed
+                  }
+                >
+                  {switchingVariant
+                    ? 'Getting another question...'
+                    : 'Get another question like this'}
+                </button>
+                <p style={{ fontSize: 13, opacity: 0.75 }}>
+                  Try another question without losing your exercise progress.
+                </p>
+              </div>
+
               <h3>{generatedExercise.title}</h3>
               <p>{generatedExercise.instructions}</p>
               <PythonEditor
-                key={generatedExercise.id}
-                initialCode={generatedExercise.starter_code}
-                exerciseId={generatedExercise.id}
+                key={`${generatedExercise.id}-${generatedExercise.variant_number}`}
+                initialCode={generatedExercise.saved_code || generatedExercise.starter_code || '# Write your solution here\n'}
+                onCodeChange={handleExerciseCodeChange}
+                submitAction={!generatedExercise.completed && (
+                  <button
+                    type="button"
+                    className="python-workspace__submit"
+                    onClick={() => void handleSubmitAnswer()}
+                    disabled={
+                      submittingAnswer ||
+                      switchingVariant ||
+                      revealingHint ||
+                      generatingExercise ||
+                      loadingNextExercise
+                    }
+                  >
+                    {submittingAnswer ? 'Checking answer...' : 'Check & Submit Answer'}
+                  </button>
+                )}
+                hintAction={!generatedExercise.completed && (
+                  <button
+                    type="button"
+                    className="lesson-page__hint-button"
+                    onClick={() => void handleRevealHint()}
+                    disabled={revealingHint || switchingVariant || submittingAnswer || generatingExercise || loadingNextExercise || generatedExercise.hint_level >= 3}
+                  >
+                    {revealingHint
+                      ? 'Loading hint...'
+                      : generatedExercise.hint_level >= 3
+                        ? 'All hints revealed'
+                        : generatedExercise.hint_level === 2
+                          ? 'Get Hint 3 · Full solution'
+                          : `Get Hint ${generatedExercise.hint_level + 1}`}
+                  </button>
+                )}
               />
-              <p style={{ fontSize: 13, opacity: 0.8 }}>
-                Run Code is for experimenting. Verified submission and XP will be enabled after server-side grading is implemented.
+              <p role="status" style={{ fontSize: 12, opacity: 0.7 }}>
+                {saveStatus}
               </p>
+              <section
+                aria-label="Exercise feedback and revealed hints"
+                style={{
+                  marginTop: 20,
+                  padding: 18,
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 12,
+                  background: '#f8fafc',
+                }}
+              >
+                <div style={{ marginBottom: 20 }}>
+
+                  {submissionResult && (
+                    <div role="status" aria-live="polite" className={submissionResult.passed ? 'lesson-page__submission-result lesson-page__submission-result--passed' : 'lesson-page__submission-result lesson-page__submission-result--failed'}>
+                      <strong>
+                        {submissionResult.passed
+                          ? `Correct! +${submissionResult.xp_awarded} XP`
+                          : 'Not correct yet'}
+                      </strong>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>
+                        {submissionResult.feedback}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {generatedExercise.completed && generatedExercise.slot < 6 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleNextExercise()}
+                    disabled={loadingNextExercise}
+                    className="lesson-page__generate-button"
+                    style={{ marginBottom: 16 }}
+                  >
+                    {loadingNextExercise
+                      ? 'Loading next exercise...'
+                      : `Next Exercise (${generatedExercise.slot + 1} of 6)`}
+                  </button>
+                )}
+
+                {generatedExercise.completed && generatedExercise.slot === 6 && (
+                  <p role="status">
+                    All six exercises completed! Your results are saved.
+                  </p>
+                )}
+
+                {revealedHints.length > 0 && <h3>Your revealed hints</h3>}
+                {revealedHints.map((item) => (
+                  <div key={item.hint_level} style={{ marginBottom: 12 }}>
+                    <strong>
+                      {item.hint_level === 3
+                        ? 'Full solution'
+                        : `Hint ${item.hint_level}`}
+                    </strong>
+                    <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      {item.hint}
+                    </pre>
+                  </div>
+                ))}
+
+              </section>
+              <section className="lesson-page__exercise-assistant" id="lesson-ai-assistant" aria-label="Exercise AI tutor">
+                <LessonAIAssistant
+                  slug={slug || ''}
+                  exerciseId={generatedExercise.id}
+                  exerciseTitle={generatedExercise.title}
+                  exerciseInstructions={generatedExercise.instructions}
+                  currentCode={latestEditorCode.current ?? generatedExercise.saved_code}
+                />
+              </section>
             </div>
           ) : (
             <div style={{ marginTop: 18 }}>
@@ -205,6 +678,80 @@ export function LessonPage() {
           )}
         </section>
       )}
+      <section className="lesson-page__attempts" aria-label="My exercise attempts">
+        <div className="lesson-page__attempts-heading">
+          <div>
+            <span className="lesson-page__eyebrow">YOUR LEARNING RECORD</span>
+            <h2>My Attempts</h2>
+            <p>Review your submitted questions, code, feedback and earned XP.</p>
+          </div>
+          <button
+            type="button"
+            className="lesson-page__assistant-button"
+            onClick={() => setShowAttempts((current) => !current)}
+          >
+            {showAttempts ? 'Hide Attempts' : 'View My Attempts'}
+            {exerciseHistory ? ` (${exerciseHistory.attempts.length})` : ''}
+          </button>
+        </div>
+
+        {historyLoading && <p role="status">Loading saved progress...</p>}
+        {historyError && <p role="alert">{historyError}</p>}
+
+        {exerciseHistory && (
+          <div className="lesson-page__attempts-summary">
+            <span>
+              Completed exercises: {
+                exerciseHistory.slots.filter((item) => item.completed).length
+              } / 6
+            </span>
+            <span>
+              Lesson XP: {
+                exerciseHistory.slots.reduce(
+                  (total, item) => total + item.xp_awarded,
+                  0,
+                )
+              }
+            </span>
+            <span>Total account XP: {exerciseHistory.total_xp}</span>
+          </div>
+        )}
+
+        {showAttempts && (
+          <div className="lesson-page__attempts-list">
+            {!exerciseHistory?.attempts.length ? (
+              <p>No submissions yet. Submit an exercise to see it here.</p>
+            ) : (
+              exerciseHistory.attempts.map((attempt) => (
+                <article
+                  key={attempt.id}
+                  className="lesson-page__attempt-card"
+                >
+                  <div className="lesson-page__attempt-meta">
+                    <strong>
+                      Exercise {attempt.slot}
+                    </strong>
+                    <span>
+                      {attempt.passed ? 'Correct' : 'Needs improvement'}
+                      {' · '}
+                      +{attempt.xp_awarded} XP
+                    </span>
+                  </div>
+                  <h3>{attempt.question_title}</h3>
+                  <p>{attempt.instructions}</p>
+                  <p className="lesson-page__attempt-date">
+                    Submitted {new Date(attempt.submitted_at).toLocaleString()}
+                  </p>
+                  <pre className="lesson-page__attempt-code">
+                    <code>{attempt.submitted_code}</code>
+                  </pre>
+                  <p><strong>Feedback:</strong> {attempt.feedback}</p>
+                </article>
+              ))
+            )}
+          </div>
+        )}
+      </section>
       <LessonNavigation
         chapterTitle={chapter?.title ?? lesson.chapter_title}
         lessonTitle={lesson.title}

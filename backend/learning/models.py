@@ -64,10 +64,98 @@ class Exercise(models.Model):
     reference_solution = models.TextField(blank=True)
     hint_level = models.PositiveSmallIntegerField(default=0)
     hints = models.JSONField(default=list)
+
+    # Lesson assessments use six slots, each with three question variants.
+    # Independent Coding Practice exercises leave these fields empty.
+    lesson_slot = models.PositiveSmallIntegerField(null=True, blank=True)
+    variant_number = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    # Keep unfinished work available when the student returns to the lesson.
+    saved_code = models.TextField(blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # A student gets one stored question per variant in each lesson slot.
+            # Practice exercises have no slot, so they are not restricted here.
+            models.UniqueConstraint(
+                fields=["student", "lesson", "lesson_slot", "variant_number"],
+                condition=models.Q(
+                    lesson__isnull=False,
+                    lesson_slot__isnull=False,
+                    variant_number__isnull=False,
+                ),
+                name="unique_lesson_exercise_variant",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(lesson_slot__isnull=True)
+                    | models.Q(lesson_slot__gte=1, lesson_slot__lte=6)
+                ),
+                name="valid_lesson_exercise_slot",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(variant_number__isnull=True)
+                    | models.Q(variant_number__gte=1, variant_number__lte=3)
+                ),
+                name="valid_lesson_exercise_variant",
+            ),
+        ]
 
     def __str__(self):
         return self.title
+
+
+class LessonExerciseProgress(models.Model):
+    """Tracks one student's progress through a lesson exercise slot."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+    )
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+    )
+    slot = models.PositiveSmallIntegerField()
+    active_variant = models.PositiveSmallIntegerField(default=1)
+    hint_level = models.PositiveSmallIntegerField(default=0)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    xp_awarded = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            # Completion and hint penalties belong to the slot, not a variant.
+            models.UniqueConstraint(
+                fields=["student", "lesson", "slot"],
+                name="unique_student_lesson_slot_progress",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(slot__gte=1, slot__lte=6),
+                name="valid_progress_slot",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    active_variant__gte=1,
+                    active_variant__lte=3,
+                ),
+                name="valid_progress_active_variant",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(hint_level__lte=3),
+                name="valid_progress_hint_level",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(xp_awarded__lte=3),
+                name="valid_progress_xp",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.student} - {self.lesson} - slot {self.slot}"
 
 
 class ExerciseAttempt(models.Model):

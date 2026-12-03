@@ -1,0 +1,320 @@
+"""Tests for grading lesson exercises through Judge0."""
+
+from unittest.mock import patch
+
+from django.test import SimpleTestCase
+
+from .assessment_grader import (
+    AssessmentConfigurationError,
+    grade_lesson_code,
+)
+
+
+class AssessmentGraderTests(SimpleTestCase):
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_required_variable_must_be_used(self, execute):
+        execute.return_value = {
+            "status_id": 3,
+            "stdout": "helsinki\\n",
+        }
+
+        cases = [{
+            "expected_output": "helsinki",
+            "required_concepts": [
+                {"type": "variable_assignment", "name": "city"}
+            ],
+        }]
+
+        self.assertFalse(
+            grade_lesson_code(
+                'city = "London"\nprint("helsinki")',
+                cases,
+            )
+        )
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_required_variable_assignment(self, execute):
+        execute.return_value = {
+            "status_id": 3,
+            "stdout": "helsinki\n",
+        }
+
+        cases = [{
+            "expected_output": "helsinki",
+            "required_concepts": [
+                {"type": "variable_assignment", "name": "city"}
+            ],
+        }]
+
+        self.assertFalse(
+            grade_lesson_code('print("helsinki")', cases)
+        )
+
+        self.assertTrue(
+            grade_lesson_code(
+                'city = "helsinki"\nprint(city)',
+                cases,
+            )
+        )
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_correct_output(self, execute):
+        execute.return_value = {
+            "status_id": 3,
+            "stdout": "Hello\n",
+        }
+
+        passed = grade_lesson_code(
+            'print("Hello")',
+            [{"expected_output": "Hello"}],
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(execute.call_count, 1)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_wrong_output(self, execute):
+        execute.return_value = {
+            "status_id": 3,
+            "stdout": "Wrong\n",
+        }
+
+        passed = grade_lesson_code(
+            'print("Wrong")',
+            [{"expected_output": "Hello"}],
+        )
+
+        self.assertFalse(passed)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_all_function_cases_pass(self, execute):
+        execute.side_effect = [
+            {"status_id": 3, "stdout": "5\n"},
+            {"status_id": 3, "stdout": "15\n"},
+        ]
+
+        cases = [
+            {
+                "type": "function",
+                "function_name": "add",
+                "args": [2, 3],
+                "expected": 5,
+            },
+            {
+                "type": "function",
+                "function_name": "add",
+                "args": [10, 5],
+                "expected": 15,
+            },
+        ]
+
+        passed = grade_lesson_code(
+            "def add(a, b): return a + b",
+            cases,
+        )
+
+        self.assertTrue(passed)
+        self.assertEqual(execute.call_count, 2)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_second_hidden_case_fails(self, execute):
+        execute.side_effect = [
+            {"status_id": 3, "stdout": "5\n"},
+            {"status_id": 3, "stdout": "14\n"},
+        ]
+
+        cases = [
+            {
+                "type": "function",
+                "function_name": "add",
+                "args": [2, 3],
+                "expected": 5,
+            },
+            {
+                "type": "function",
+                "function_name": "add",
+                "args": [10, 5],
+                "expected": 15,
+            },
+        ]
+
+        passed = grade_lesson_code(
+            "def add(a, b): return a + b",
+            cases,
+        )
+
+        self.assertFalse(passed)
+        self.assertEqual(execute.call_count, 2)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_multiple_output_cases_rejected(self, execute):
+        with self.assertRaises(AssessmentConfigurationError):
+            grade_lesson_code(
+                "print(5)",
+                [
+                    {"expected_output": "5"},
+                    {"expected_output": "10"},
+                ],
+            )
+
+        execute.assert_not_called()
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_invalid_tests_rejected(self, execute):
+        with self.assertRaises(AssessmentConfigurationError):
+            grade_lesson_code("print(5)", [])
+
+        execute.assert_not_called()
+
+
+    def test_personal_variable_values_accepted(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [
+                {"name": "name", "type": "str"},
+                {"name": "age", "type": "int"},
+                {"name": "height", "type": "float"},
+            ],
+        }]
+
+        code = (
+            'name = "Ghan"\n'
+            'age = 24\n'
+            'height = 5.6\n'
+            'print(name)\n'
+            'print(age)\n'
+            'print(height)\n'
+        )
+
+        with patch(
+            "learning.assessment_grader.execute_python",
+            return_value={
+                "status_id": 3,
+                "stdout": "Ghan\n24\n5.6\n",
+            },
+        ):
+            self.assertTrue(grade_lesson_code(code, cases))
+
+    def test_personal_string_value_accepted(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [{"name": "city", "type": "str"}],
+        }]
+
+        with patch(
+            "learning.assessment_grader.execute_python",
+            return_value={"status_id": 3, "stdout": "Espoo\n"},
+        ):
+            self.assertTrue(
+                grade_lesson_code('city = "Espoo"\nprint(city)', cases)
+            )
+
+    def test_personal_variable_wrong_type_rejected(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [
+                {"name": "name", "type": "str"},
+                {"name": "age", "type": "int"},
+                {"name": "height", "type": "float"},
+            ],
+        }]
+
+        code = (
+            'name = "Ghan"\\n'
+            'age = "24"\\n'
+            'height = 5.6\\n'
+            'print(name)\\n'
+            'print(age)\\n'
+            'print(height)\\n'
+        )
+
+        with patch(
+            "learning.assessment_grader.execute_python"
+        ) as execute:
+            self.assertFalse(grade_lesson_code(code, cases))
+            execute.assert_not_called()
+
+    def test_personal_variable_wrong_order_rejected(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [
+                {"name": "name", "type": "str"},
+                {"name": "age", "type": "int"},
+            ],
+        }]
+
+        code = (
+            'name = "Ghan"\\n'
+            'age = 24\\n'
+            'print(age)\\n'
+            'print(name)\\n'
+        )
+
+        with patch(
+            "learning.assessment_grader.execute_python"
+        ) as execute:
+            self.assertFalse(grade_lesson_code(code, cases))
+            execute.assert_not_called()
+
+    def test_personal_variable_hardcoded_print_rejected(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [{"name": "city", "type": "str"}],
+        }]
+
+        with patch(
+            "learning.assessment_grader.execute_python"
+        ) as execute:
+            self.assertFalse(
+                grade_lesson_code(
+                    'city = "Espoo"\\nprint("Helsinki")',
+                    cases,
+                )
+            )
+            execute.assert_not_called()
+
+    def test_personal_variable_runtime_failure_rejected(self):
+        cases = [{
+            "type": "variable_print_types",
+            "variables": [{"name": "city", "type": "str"}],
+        }]
+
+        with patch(
+            "learning.assessment_grader.execute_python",
+            return_value={
+                "status_id": 11,
+                "stdout": "",
+                "stderr": "Execution failed",
+            },
+        ):
+            self.assertFalse(
+                grade_lesson_code(
+                    'city = "Espoo"\\nprint(city)',
+                    cases,
+                )
+            )
+
+
+
+class ConversionContractTests(SimpleTestCase):
+    @patch("learning.assessment_grader.execute_python")
+    def test_conversion_requires_real_int_call(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "24\n"}
+        cases = [{"type": "output", "expected_output": "24\n", "required_concepts": [
+            {"type": "int_conversion", "name": "age_number"},
+        ]}]
+        self.assertFalse(grade_lesson_code('age_number = 24\nprint(age_number)', cases))
+        self.assertTrue(grade_lesson_code('age_text = "24"\nage_number = int(age_text)\nprint(age_number)', cases))
+
+    def test_conversion_question_rejected_with_variable_only_tests(self):
+        from .exercise_validation import ExerciseValidationError, validate_reference_solution
+        exercise = {
+            "instructions": "Convert your age to an integer and print it.",
+            "reference_solution": 'age = 24\nprint(age)',
+            "test_cases": [{"type": "variable_print_types", "variables": [
+                {"name": "age", "type": "int"},
+            ]}],
+        }
+        with self.assertRaises(ExerciseValidationError):
+            validate_reference_solution(exercise)

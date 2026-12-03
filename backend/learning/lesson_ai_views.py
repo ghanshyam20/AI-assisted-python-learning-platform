@@ -5,12 +5,13 @@ from rest_framework.views import APIView
 
 from .ai_quota import AIQuotaExceeded, finish_ai_request, reserve_ai_request
 from .lesson_ai import ACTIONS, LessonAIError, generate_lesson_assistance
-from .models import Lesson, LessonPage
+from .models import Exercise, Lesson, LessonPage
 
 
 class LessonAIRequestSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=list(ACTIONS))
     page_id = serializers.IntegerField(min_value=1, required=False)
+    exercise_id = serializers.IntegerField(min_value=1, required=False)
     question = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     code = serializers.CharField(max_length=6000, required=False, allow_blank=True)
 
@@ -37,13 +38,34 @@ class LessonAIView(APIView):
             page = LessonPage.objects.filter(id=data["page_id"], lesson=lesson, published=True).first()
             if page is None:
                 return Response({"detail": "Published page not found."}, status=status.HTTP_404_NOT_FOUND)
-        elif lesson.pages.filter(published=True).exists():
+        elif "exercise_id" not in data and lesson.pages.filter(published=True).exists():
             return Response({"detail": "Select a published lesson page."}, status=status.HTTP_400_BAD_REQUEST)
 
         context = "\n".join([lesson.introduction, lesson.explanation, lesson.example_code])
         if page:
             blocks = page.blocks.order_by("position", "id")
             context += "\n" + "\n".join(f"{block.block_type}: {block.content}" for block in blocks)
+        if "exercise_id" in data:
+            # I only use the student's active question, not the hidden answer.
+            exercise = Exercise.objects.filter(
+                id=data["exercise_id"],
+                student=request.user,
+                lesson=lesson,
+            ).first()
+            if exercise is None:
+                return Response(
+                    {"detail": "Exercise not found."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            context += (
+                "\\nCurrent coding exercise: " + exercise.title
+                + "\\nTask: " + exercise.instructions
+                + "\\nHelp the student understand the task and debug their code."
+                + "\\nDo not give a complete working solution unless the"
+                + " student explicitly requests one."
+            )
+
         try:
             usage = reserve_ai_request(request.user)
         except AIQuotaExceeded as exc:

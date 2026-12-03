@@ -8,7 +8,10 @@ import './PythonEditor.css'
 type PythonEditorProps = {
   initialCode: string
   onRun?: (output: string) => void
+  onCodeChange?: (code: string) => void
   exerciseId?: number
+  submitAction?: React.ReactNode
+  hintAction?: React.ReactNode
 }
 
 let runtimePromise: Promise<PyodideInterface> | null = null
@@ -40,7 +43,7 @@ function getPythonRuntime() {
   return runtimePromise
 }
 
-export function PythonEditor({ initialCode, onRun, exerciseId }: PythonEditorProps) {
+export function PythonEditor({ initialCode, onRun, onCodeChange, exerciseId, submitAction, hintAction }: PythonEditorProps) {
   const [code, setCode] = useState(initialCode)
   const [output, setOutput] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'running'>('idle')
@@ -89,6 +92,7 @@ export function PythonEditor({ initialCode, onRun, exerciseId }: PythonEditorPro
   function resetCode() {
     if (status !== 'idle') return
     setCode(initialCode)
+    onCodeChange?.(initialCode)
     setOutput('')
     setError(false)
   }
@@ -125,7 +129,11 @@ export function PythonEditor({ initialCode, onRun, exerciseId }: PythonEditorPro
           language="python"
           theme="vs-dark"
           value={code}
-          onChange={(value) => setCode(value ?? '')}
+          onChange={(value) => {
+            const updatedCode = value ?? ''
+            setCode(updatedCode)
+            onCodeChange?.(updatedCode)
+          }}
           options={{
             minimap: { enabled: false },
             fontSize: 14,
@@ -163,6 +171,8 @@ export function PythonEditor({ initialCode, onRun, exerciseId }: PythonEditorPro
           Reset
         </button>
 
+        {submitAction}
+        {hintAction}
         {hintButton}
       </div>
 

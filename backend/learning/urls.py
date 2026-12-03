@@ -1,3 +1,5 @@
+from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHistoryView
+from .lesson_exercise_views import LessonExercisePoolView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
 from .lesson_ai_views import LessonAIView
 from .exercise_views import GenerateExerciseView, ExerciseHintView
 from django.urls import include, path
@@ -11,6 +13,36 @@ from .management_api import (
 from .views import ChapterListView, LessonDetailView
 
 urlpatterns = [
+    path(
+        "lessons/<slug:slug>/exercises/history/",
+        LessonExerciseHistoryView.as_view(),
+        name="lesson-exercise-history",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/<int:slot>/submit/",
+        LessonExerciseSubmitView.as_view(),
+        name="lesson-exercise-submit",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/<int:slot>/hint/",
+        LessonExerciseHintView.as_view(),
+        name="lesson-exercise-hint",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/<int:slot>/code/",
+        LessonExerciseCodeView.as_view(),
+        name="lesson-exercise-code",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/<int:slot>/variant/",
+        LessonExerciseVariantView.as_view(),
+        name="lesson-exercise-variant",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/",
+        LessonExercisePoolView.as_view(),
+        name="lesson-exercise-pool",
+    ),
     path("lessons/<slug:slug>/ai/", LessonAIView.as_view(), name="lesson-ai"),
     path("exercises/<int:exercise_id>/hint/", ExerciseHintView.as_view(), name="exercise-hint"),
     path("exercises/generate/", GenerateExerciseView.as_view(), name="generate-exercise"),
