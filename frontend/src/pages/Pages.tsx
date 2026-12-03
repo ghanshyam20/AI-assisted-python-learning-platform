@@ -1,3 +1,4 @@
+import { StudentProgressPage } from '../features/progress/StudentProgressPage'
 import { PracticePage } from '../features/practice/PracticePage'
 import { LessonsCatalog } from '../features/lessons/LessonsCatalog'
 import '../features/dashboard/dashboard.css'
@@ -134,12 +135,7 @@ export function Practice() {
 }
 
 export function Progress() {
-  return (
-    <Page
-      title="My Progress"
-      description="Track your learning journey and completed exercises."
-    />
-  )
+  return <StudentProgressPage />
 }
 
 export function Login() {
