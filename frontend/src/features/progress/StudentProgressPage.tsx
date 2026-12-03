@@ -54,21 +54,30 @@ export function StudentProgressPage() {
   return (
     <section className="student-progress-page" aria-labelledby="student-progress-title">
       <header className="student-progress-heading">
-        <div><span className="student-progress-eyebrow">YOUR LEARNING RECORD</span><h1 id="student-progress-title">My Progress</h1><p>See what you have completed, what you earned, and where to continue.</p></div>
+        <div className="student-progress-heading-copy"><span className="student-progress-eyebrow"><span className="student-progress-eyebrow-dot" /> PYLEARN / LEARNING JOURNAL</span><h1 id="student-progress-title">Your progress, <em>in motion.</em></h1><p>A clear view of your Python journey. See what you have mastered and pick up right where you left off.</p></div>
         <button type="button" className="student-progress-refresh" onClick={() => setRevision(value => value + 1)} disabled={loading}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
       </header>
       {loading && <div className="student-progress-message" role="status">Loading your learning record…</div>}
       {error && <div className="student-progress-message" role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Try again</button></div>}
       {!loading && !error && data && <>
         {data.unavailable > 0 && <p className="student-progress-warning" role="status">Progress for {data.unavailable} {data.unavailable === 1 ? 'lesson' : 'lessons'} could not be loaded. The totals below cover available records only.</p>}
+        <div className="student-progress-overview" aria-label="Learning overview">
+          <div className="student-progress-overview-copy">
+            <span className="student-progress-overview-kicker">YOUR LEARNING SNAPSHOT</span>
+            <h2>{summary.completed > 0 ? 'Every exercise is progress.' : 'Your Python journey starts here.'}</h2>
+            <p>{summary.completed > 0 ? `You have completed ${summary.completed} coding ${summary.completed === 1 ? 'exercise' : 'exercises'} across ${summary.started} ${summary.started === 1 ? 'lesson' : 'lessons'}. Keep building on that momentum.` : 'Start a lesson, solve a challenge, and your learning record will grow with you.'}</p>
+            <Link to="/lessons" className="student-progress-overview-action">Explore lessons <ChevronRight size={16} aria-hidden="true" /></Link>
+          </div>
+          <div className="student-progress-overview-art" aria-hidden="true"><div className="student-progress-orbit student-progress-orbit-outer"/><div className="student-progress-orbit student-progress-orbit-inner"/><div className="student-progress-orbit-core"><Code2 size={37} strokeWidth={1.6}/></div><span className="student-progress-orbit-label student-progress-orbit-label-top">LEARN</span><span className="student-progress-orbit-label student-progress-orbit-label-bottom">BUILD</span></div>
+        </div>
         <div className="student-progress-stats" aria-label="Learning totals">
-          <Stat icon={<CheckCircle2 size={20}/>} label="Exercises completed" value={summary.completed} />
-          <Stat icon={<Award size={20}/>} label="Lesson XP earned" value={summary.xp} />
-          <Stat icon={<Code2 size={20}/>} label="Submissions" value={summary.attempts} />
-          <Stat icon={<BookOpen size={20}/>} label="Lessons started" value={summary.started} />
+          <Stat icon={<CheckCircle2 size={20}/>} label="Exercises completed" value={summary.completed} accent="blue" />
+          <Stat icon={<Award size={20}/>} label="Lesson XP earned" value={summary.xp} accent="amber" />
+          <Stat icon={<Code2 size={20}/>} label="Submissions" value={summary.attempts} accent="violet" />
+          <Stat icon={<BookOpen size={20}/>} label="Lessons started" value={summary.started} accent="teal" />
         </div>
         <section className="student-progress-panel" aria-labelledby="lesson-progress-heading">
-          <div className="student-progress-panel-title"><div><h2 id="lesson-progress-heading">Lesson progress</h2><p>Each lesson has six coding exercises.</p></div><Link to="/lessons">Browse lessons <ChevronRight size={16}/></Link></div>
+          <div className="student-progress-panel-title"><div><h2 id="lesson-progress-heading">Lesson progress</h2><p>Your learning path, one coding challenge at a time.</p></div><Link to="/lessons">Browse lessons <ChevronRight size={16}/></Link></div>
           {data.records.length === 0 && <div className="student-progress-empty">No published lessons are available yet.</div>}
           {data.records.length > 0 && summary.started === 0 && <p className="student-progress-empty">You haven't started any lesson exercises yet. Choose a lesson to begin.</p>}
           <div className="student-progress-lessons">
@@ -77,7 +86,7 @@ export function StudentProgressPage() {
               const earned = history.slots.reduce((sum, slot) => sum + (slot.completed ? slot.xp_awarded : 0), 0)
               const percent = Math.round(completed / 6 * 100)
               return <article className="student-progress-lesson" key={lesson.slug}>
-                <div className="student-progress-lesson-heading"><div><span className="student-progress-lesson-chapter">{lesson.chapter_title}</span><h3>{lesson.title}</h3></div><span className={completed === 6 ? 'student-progress-status is-complete' : 'student-progress-status'}>{completed === 6 ? 'Completed' : completed ? 'In progress' : 'Not started'}</span></div>
+                <div className="student-progress-lesson-heading"><div className="student-progress-lesson-identity"><span className="student-progress-lesson-chapter">{lesson.chapter_title}</span><h3>{lesson.title}</h3></div><span className={completed === 6 ? 'student-progress-status is-complete' : 'student-progress-status'}>{completed === 6 ? 'Completed' : completed ? 'In progress' : 'Not started'}</span></div>
                 <div className="student-progress-track-label"><span>{completed} of 6 exercises</span><strong>{percent}%</strong></div>
                 <div className="student-progress-track" role="progressbar" aria-label={`${lesson.title} exercises completed`} aria-valuenow={completed} aria-valuemin={0} aria-valuemax={6}><div style={{ width: `${percent}%` }} /></div>
                 <div className="student-progress-lesson-footer"><span><Award size={15}/> {earned} XP earned · {history.attempts.length} submissions</span><Link to={`/lessons/${encodeURIComponent(lesson.slug)}`}>{completed === 6 ? 'Review lesson' : completed ? 'Continue learning' : 'Start lesson'} <ChevronRight size={16}/></Link></div>
@@ -85,7 +94,7 @@ export function StudentProgressPage() {
             })}
           </div>
         </section>
-        <section className="student-progress-panel" aria-labelledby="recent-activity-heading"><div className="student-progress-panel-title"><div><h2 id="recent-activity-heading">Recent submissions</h2><p>Your latest saved coding attempts.</p></div></div>
+        <section className="student-progress-panel" aria-labelledby="recent-activity-heading"><div className="student-progress-panel-title"><div><h2 id="recent-activity-heading">Recent submissions</h2><p>A timeline of the work you have put in.</p></div></div>
           {summary.recent.length === 0 ? <p className="student-progress-empty">Your submitted answers will appear here after you start practicing.</p> : <div className="student-progress-activity">{summary.recent.map(item => <Link className="student-progress-activity-row" to={`/lessons/${encodeURIComponent(item.slug)}`} key={`${item.slug}-${item.id}`}><span className={item.passed ? 'student-progress-activity-icon is-passed' : 'student-progress-activity-icon'}>{item.passed ? <CheckCircle2 size={18}/> : <Clock3 size={18}/>}</span><span className="student-progress-activity-description"><strong>{item.question_title}</strong><small>{item.lessonTitle} · Exercise {item.slot} · {item.passed ? 'Correct' : 'Needs another try'}</small></span><span className="student-progress-activity-right"><strong>{item.xp_awarded > 0 ? `+${item.xp_awarded} XP` : item.passed ? 'Completed' : '0 XP'}</strong><small>{Number.isNaN(Date.parse(item.submitted_at)) ? 'Saved attempt' : new Date(item.submitted_at).toLocaleDateString()}</small></span></Link>)}</div>}
         </section>
       </>}
@@ -93,6 +102,6 @@ export function StudentProgressPage() {
   )
 }
 
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  return <div className="student-progress-stat"><div className="student-progress-stat-icon" aria-hidden="true">{icon}</div><span>{label}</span><strong>{value}</strong></div>
+function Stat({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: number; accent: string }) {
+  return <div className={`student-progress-stat student-progress-stat--${accent}`}><div className="student-progress-stat-icon" aria-hidden="true">{icon}</div><span>{label}</span><strong>{value.toLocaleString()}</strong></div>
 }
