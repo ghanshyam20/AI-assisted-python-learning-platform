@@ -109,7 +109,8 @@ def generate_lesson_exercises(lesson, slot, feedback=''):
 
     # Use the material students actually see, rather than only the lesson title.
     lesson_parts = [
-        lesson.title,
+        f"Chapter: {lesson.chapter.title}",
+        f"Lesson: {lesson.title}",
         lesson.introduction,
         lesson.explanation,
         lesson.example_code,
@@ -145,7 +146,10 @@ def generate_lesson_exercises(lesson, slot, feedback=''):
     prompt = (
         f"Create exactly three distinct beginner Python exercises for slot {slot} of 6.\n"
         f"Learning goal: {slot_goals[slot]}\n"
-        "Use ONLY concepts covered in the lesson material below.\n"
+        "The chapter and lesson titles define the subject of every exercise.\\n"
+        "Every exercise must directly practice the named lesson topic.\\n"
+        "Do not replace the lesson topic with general Python basics.\\n"
+        "Use ONLY concepts covered in the lesson material below.\\n"
         "The three questions must test the same learning goal using different examples.\n"
         "Do not introduce unfamiliar Python syntax or concepts.\n"
         "Every question must have objectively verifiable requirements.\n"
