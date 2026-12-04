@@ -1,3 +1,5 @@
+from .account_views import EmailChangeRequestView, EmailChangeConfirmView
+from .account_views import AccountDetailsView, PasswordChangeView, RevokeOtherSessionsView
 from django.urls import path
 
 from .user_management import ManagedUsersView
@@ -11,6 +13,11 @@ from .views import (
 )
 
 urlpatterns = [
+    path("account/email-change/confirm/", EmailChangeConfirmView.as_view(), name="account-email-confirm"),
+    path("account/email-change/", EmailChangeRequestView.as_view(), name="account-email-change"),
+    path("account/sessions/revoke/", RevokeOtherSessionsView.as_view(), name="account-sessions-revoke"),
+    path("account/password/", PasswordChangeView.as_view(), name="account-password"),
+    path("account/details/", AccountDetailsView.as_view(), name="account-details"),
     path("csrf/", CSRFTokenView.as_view(), name="csrf"),
     path("register/", RegisterView.as_view(), name="register"),
     path("login/", LoginView.as_view(), name="login"),

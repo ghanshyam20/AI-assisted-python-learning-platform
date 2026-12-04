@@ -42,6 +42,7 @@ export const studentAccountApi = {
   details: () => authApi.me() as Promise<AccountDetails>,
   updateName: (changes: AccountNameChange) => accountRequest<AccountDetails>('/details/', 'PATCH', changes),
   requestEmailChange: (email: string, password: string) => accountRequest<{ detail: string }>('/email-change/', 'POST', { email, password }),
+  confirmEmailChange: (token: string) => accountRequest<{ detail: string }>('/email-change/confirm/', 'POST', { token }),
   changePassword: (change: PasswordChange) => accountRequest<{ detail: string }>('/password/', 'POST', change),
   signOutOtherSessions: (password: string) => accountRequest<{ detail: string }>('/sessions/revoke/', 'POST', { password }),
   requestExport: () => accountRequest<{ detail: string; request_id?: string }>('/exports/', 'POST', {}),
