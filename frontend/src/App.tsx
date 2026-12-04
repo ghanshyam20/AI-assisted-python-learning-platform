@@ -1,3 +1,4 @@
+import { VerifyEmailPage } from './features/account/VerifyEmailPage'
 import { lazy, Suspense } from "react";
 
 const AdminDashboard = lazy(
@@ -103,6 +104,7 @@ function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/admin-login" element={<AdminLoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 

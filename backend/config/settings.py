@@ -146,3 +146,14 @@ CSRF_TRUSTED_ORIGINS = list(CSRF_TRUSTED_ORIGINS) + [
     "http://localhost:5174",
     "http://127.0.0.1:5174",
 ]
+
+# Local email testing; configure SMTP before production.
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend",
+)
+DEFAULT_FROM_EMAIL = os.getenv(
+    "DEFAULT_FROM_EMAIL",
+    "PyLearn <noreply@example.com>",
+)
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
