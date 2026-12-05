@@ -1,3 +1,6 @@
+import logging
+import ast
+
 from django.db import connection, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
@@ -8,7 +11,30 @@ from rest_framework.views import APIView
 from .ai_quota import AIQuotaExceeded, finish_ai_request, reserve_ai_request
 from .exercise_generator import ExerciseGenerationError, generate_lesson_exercises
 from .exercise_validation import ExerciseValidationError, validate_reference_solution
-from .models import Exercise, Lesson, LessonExerciseProgress
+from .models import Exercise, Lesson, LessonExerciseProgress, LessonPracticeState
+
+logger = logging.getLogger(__name__)
+
+
+def solution_pattern(code):
+    """Normalize identifiers and literal values to spot repeated code structures."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError, TypeError):
+        return None
+
+    class Normalize(ast.NodeTransformer):
+        def visit_Name(self, node):
+            if node.id not in {"print", "len", "range", "int", "float", "str", "sum", "min", "max", "enumerate"}:
+                node.id = "variable"
+            return node
+
+        def visit_Constant(self, node):
+            node.value = 0 if isinstance(node.value, (int, float, bool)) else "value"
+            return node
+
+    return ast.dump(Normalize().visit(tree), include_attributes=False)
+
 
 
 class LessonExerciseRequestSerializer(serializers.Serializer):
@@ -31,6 +57,118 @@ def exercise_response(exercise, progress):
     }
 
 
+def create_lesson_question(student, lesson, slot, variant):
+    """Generate and validate one new variant; never persist unverified AI output.
+
+    Callers serialize student/lesson generation with the database advisory lock.
+    """
+    usage = reserve_ai_request(student)
+    feedback = ""
+    existing = list(Exercise.objects.filter(
+        student=student, lesson=lesson
+    ).values("title", "instructions", "reference_solution", "lesson_slot", "round_number"))
+
+    try:
+        for attempt in range(3):
+            try:
+                # Feed the model concrete prior tasks so it can choose a different pattern.
+                prior = "\n".join(
+                    f"- slot {item['lesson_slot']}: "
+                    f"{item['title']} — {item['instructions'][:180]}"
+                    for item in existing[-30:]
+                )
+                diversity = (
+                    "Previously used tasks (do not repeat their learning pattern, "
+                    "scenario or reference solution):\n" + prior
+                ) if prior else ""
+                candidates = generate_lesson_exercises(
+                    lesson, slot, feedback=(feedback + "\n" + diversity)[:4500], count=1
+                )
+                if len(candidates) != 1:
+                    raise ExerciseGenerationError("Expected one generated question.")
+                content = candidates[0]
+
+                # Reject equivalent questions, even if AI changes the title.
+                instructions = " ".join(content["instructions"].split()).casefold()
+                solution = " ".join(content["reference_solution"].split())
+                pattern = solution_pattern(content["reference_solution"])
+                if any(
+                    " ".join(item["instructions"].split()).casefold() == instructions
+                    or " ".join(item["reference_solution"].split()) == solution
+                    or (item["lesson_slot"] != slot and pattern is not None
+                        and solution_pattern(item["reference_solution"]) == pattern)
+                    for item in existing
+                ):
+                    raise ExerciseGenerationError(
+                        "Question repeats a previous task or code pattern. "
+                        "Use a different algorithm, operation, scenario and reference solution "
+                        "while respecting the lesson topic and slot learning goal."
+                    )
+
+                validate_reference_solution(content)
+                state, _ = LessonPracticeState.objects.get_or_create(
+                    student=student, lesson=lesson
+                )
+                question = Exercise.objects.create(
+                    round_number=state.current_round,
+                    student=student,
+                    lesson=lesson,
+                    lesson_slot=slot,
+                    variant_number=variant,
+                    topic=lesson.title[:100],
+                    difficulty="beginner",
+                    title=content["title"][:200],
+                    instructions=content["instructions"],
+                    starter_code=content["starter_code"],
+                    reference_solution=content["reference_solution"],
+                    test_cases=content["test_cases"],
+                    hints=content["hints"],
+                )
+                finish_ai_request(usage, succeeded=True)
+                return question
+            except (ExerciseGenerationError, ExerciseValidationError) as error:
+                feedback = str(error)
+                logger.info(
+                    "Exercise generation retry %s/3: lesson=%s slot=%s variant=%s reason=%s",
+                    attempt + 1, lesson.pk, slot, variant, feedback,
+                )
+        raise ExerciseGenerationError(feedback or "Could not validate question.")
+    except Exception:
+        finish_ai_request(usage, succeeded=False)
+        raise
+
+
+class LessonPracticeAgainView(APIView):
+    """Start a new six-slot round, preserving every old submission and its XP."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, slug):
+        lesson = get_object_or_404(
+            Lesson, slug=slug, published=True, chapter__published=True
+        )
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [request.user.pk, lesson.pk])
+            completed = LessonExerciseProgress.objects.filter(
+                student=request.user, lesson=lesson, completed_at__isnull=False
+            ).count()
+            if completed != 6:
+                return Response(
+                    {"detail": "Complete all six exercises before starting another round."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            state, _ = LessonPracticeState.objects.select_for_update().get_or_create(
+                student=request.user, lesson=lesson
+            )
+            # Previous questions and submissions remain intact under their round number.
+            LessonExerciseProgress.objects.filter(
+                student=request.user, lesson=lesson
+            ).delete()
+            state.current_round += 1
+            state.save(update_fields=["current_round"])
+            return Response({"round": state.current_round, "current_slot": 1})
+
+
 class LessonExercisePoolView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -38,16 +176,10 @@ class LessonExercisePoolView(APIView):
         serializer = LessonExerciseRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         slot = serializer.validated_data["slot"]
-
         lesson = get_object_or_404(
-            Lesson,
-            slug=slug,
-            published=True,
-            chapter__published=True,
+            Lesson, slug=slug, published=True, chapter__published=True
         )
 
-        # A transaction-level lock serializes generation for this student
-        # and lesson. A second request waits and then reuses the saved pool.
         with transaction.atomic():
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -56,9 +188,7 @@ class LessonExercisePoolView(APIView):
                 )
 
             if slot > 1 and not LessonExerciseProgress.objects.filter(
-                student=request.user,
-                lesson=lesson,
-                slot=slot - 1,
+                student=request.user, lesson=lesson, slot=slot - 1,
                 completed_at__isnull=False,
             ).exists():
                 return Response(
@@ -67,122 +197,36 @@ class LessonExercisePoolView(APIView):
                 )
 
             progress, _ = LessonExerciseProgress.objects.get_or_create(
-                student=request.user,
-                lesson=lesson,
-                slot=slot,
+                student=request.user, lesson=lesson, slot=slot,
+                defaults={"round_number": (LessonPracticeState.objects.filter(
+                    student=request.user, lesson=lesson
+                ).values_list("current_round", flat=True).first() or 1)},
             )
-
-            questions = list(
-                Exercise.objects.filter(
-                    student=request.user,
-                    lesson=lesson,
-                    lesson_slot=slot,
-                ).order_by("variant_number")
-            )
-
-            if not questions:
+            question = Exercise.objects.filter(
+                student=request.user, lesson=lesson, lesson_slot=slot,
+                variant_number=progress.active_variant,
+                round_number=progress.round_number,
+            ).first()
+            if question is None:
                 try:
-                    usage = reserve_ai_request(request.user)
+                    question = create_lesson_question(
+                        request.user, lesson, slot, progress.active_variant
+                    )
                 except AIQuotaExceeded as error:
                     return Response(
                         {"detail": str(error)},
                         status=status.HTTP_429_TOO_MANY_REQUESTS,
                     )
-
-                try:
-                    # Retry invalid AI questions with validation feedback.
-                    feedback = ""
-                    for attempt in range(3):
-                        try:
-                            generated = generate_lesson_exercises(
-                                lesson, slot, feedback=feedback
-                            )
-
-                            if len(generated) != 3:
-                                raise ExerciseGenerationError(
-                                    "Expected exactly three questions."
-                                )
-
-                            for index, content in enumerate(generated, start=1):
-                                try:
-                                    validate_reference_solution(content)
-                                except ExerciseValidationError as error:
-                                    feedback = (
-                                        f"Question {index}: {error}.\n"
-                                        f"Instructions: {content.get('instructions')}\n"
-                                        f"Reference solution: "
-                                        f"{content.get('reference_solution')}\n"
-                                        f"Tests: {content.get('test_cases')}"
-                                    )
-                                    raise
-
-                            break
-                        except (ExerciseGenerationError, ExerciseValidationError) as error:
-                            if not feedback:
-                                feedback = str(error)
-                            if attempt == 2:
-                                raise
-
-                    questions = [
-                        Exercise(
-                            student=request.user,
-                            lesson=lesson,
-                            lesson_slot=slot,
-                            variant_number=index,
-                            topic=lesson.title[:100],
-                            difficulty="beginner",
-                            title=content["title"][:200],
-                            instructions=content["instructions"],
-                            starter_code=content["starter_code"],
-                            reference_solution=content["reference_solution"],
-                            test_cases=content["test_cases"],
-                            hints=content["hints"],
-                        )
-                        for index, content in enumerate(generated, start=1)
-                    ]
-
-                    Exercise.objects.bulk_create(questions)
-                    finish_ai_request(usage, succeeded=True)
-
                 except (ExerciseGenerationError, ExerciseValidationError) as error:
-                    import logging
-                    logging.getLogger(__name__).exception(
-                        "Lesson exercise generation failed: lesson=%s slot=%s error=%s",
+                    logger.warning(
+                        "Lesson question failed: lesson=%s slot=%s: %s",
                         slug, slot, error,
                     )
-                    finish_ai_request(usage, succeeded=False)
                     return Response(
-                        {"detail": "Could not generate lesson exercises. Try again."},
+                        {"detail": "Could not prepare this question. Try again."},
                         status=status.HTTP_503_SERVICE_UNAVAILABLE,
                     )
-                except Exception:
-                    finish_ai_request(usage, succeeded=False)
-                    raise
-
-            if len(questions) != 3:
-                return Response(
-                    {"detail": "Exercise pool is incomplete."},
-                    status=status.HTTP_409_CONFLICT,
-                )
-
-            current = next(
-                (
-                    question for question in questions
-                    if question.variant_number == progress.active_variant
-                ),
-                None,
-            )
-
-            if current is None:
-                return Response(
-                    {"detail": "Active question is unavailable."},
-                    status=status.HTTP_409_CONFLICT,
-                )
-
-            return Response(
-                exercise_response(current, progress),
-                status=status.HTTP_200_OK,
-            )
+            return Response(exercise_response(question, progress))
 
 
 class LessonExerciseVariantSerializer(serializers.Serializer):
@@ -210,6 +254,11 @@ class LessonExerciseVariantView(APIView):
         )
 
         with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT pg_advisory_xact_lock(%s, %s)",
+                    [request.user.pk, lesson.pk],
+                )
             progress = get_object_or_404(
                 LessonExerciseProgress.objects.select_for_update(),
                 student=request.user,
@@ -225,13 +274,24 @@ class LessonExerciseVariantView(APIView):
 
             variant = serializer.validated_data["variant"]
 
-            exercise = get_object_or_404(
-                Exercise,
-                student=request.user,
-                lesson=lesson,
-                lesson_slot=slot,
+            exercise = Exercise.objects.filter(
+                student=request.user, lesson=lesson, lesson_slot=slot,
                 variant_number=variant,
-            )
+                round_number=progress.round_number,
+            ).first()
+            if exercise is None:
+                try:
+                    exercise = create_lesson_question(request.user, lesson, slot, variant)
+                except AIQuotaExceeded as error:
+                    return Response(
+                        {"detail": str(error)},
+                        status=status.HTTP_429_TOO_MANY_REQUESTS,
+                    )
+                except (ExerciseGenerationError, ExerciseValidationError):
+                    return Response(
+                        {"detail": "Could not prepare another question. Try again."},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
 
             progress.active_variant = variant
             progress.save(update_fields=["active_variant"])
@@ -288,6 +348,7 @@ class LessonExerciseCodeView(APIView):
                 lesson=lesson,
                 lesson_slot=slot,
                 variant_number=progress.active_variant,
+                round_number=progress.round_number,
             )
 
             if exercise.id != serializer.validated_data["exercise_id"]:
@@ -343,6 +404,7 @@ class LessonExerciseHintView(APIView):
                 lesson=lesson,
                 lesson_slot=slot,
                 variant_number=progress.active_variant,
+                round_number=progress.round_number,
             )
 
             if progress.hint_level >= 3:

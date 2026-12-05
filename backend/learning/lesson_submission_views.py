@@ -11,12 +11,14 @@ from rest_framework.views import APIView
 
 from .assessment_grader import AssessmentConfigurationError, grade_lesson_code
 from .judge0_client import Judge0Error
+from .lesson_feedback import submission_feedback
 from .models import (
     Exercise,
     ExerciseAttempt,
     Lesson,
     LessonExerciseProgress,
     StudentProgress,
+    LessonPracticeState,
 )
 
 
@@ -69,6 +71,7 @@ class LessonExerciseSubmitView(APIView):
             lesson=lesson,
             lesson_slot=slot,
             variant_number=progress.active_variant,
+            round_number=progress.round_number,
         )
 
         # Assess every configured case outside the database transaction.
@@ -84,6 +87,12 @@ class LessonExerciseSubmitView(APIView):
                 {"detail": "Code execution is temporarily unavailable."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+
+        # AI coaching is advisory and runs outside the database transaction.
+        coaching_feedback = submission_feedback(
+            title=exercise.title, instructions=exercise.instructions,
+            code=code, passed=passed,
+        )
 
         # Recheck mutable state under a short transaction.
         with transaction.atomic():
@@ -107,13 +116,10 @@ class LessonExerciseSubmitView(APIView):
                 )
 
             # Hint usage is read again so newly revealed hints reduce XP.
-            points = max(0, 3 - progress.hint_level) if passed else 0
+            # Repeated rounds are for practice, not unlimited XP farming.
+            points = max(0, 3 - progress.hint_level) if passed and progress.round_number == 1 else 0
 
-            feedback = (
-                "Correct answer!"
-                if passed
-                else "Not correct yet. Check your code and try again."
-            )
+            feedback = coaching_feedback
             ExerciseAttempt.objects.create(
                 exercise=exercise,
                 student=request.user,
@@ -205,6 +211,9 @@ class LessonExerciseHistoryView(APIView):
 
         return Response({
             "current_slot": current_slot,
+            "current_round": (LessonPracticeState.objects.filter(
+                student=request.user, lesson=lesson
+            ).values_list("current_round", flat=True).first() or 1),
             "all_completed": all_completed,
             "total_xp": (
                 student_progress.xp if student_progress else 0
@@ -223,6 +232,7 @@ class LessonExerciseHistoryView(APIView):
                 {
                     "id": attempt.id,
                     "slot": attempt.exercise.lesson_slot,
+                    "round": attempt.exercise.round_number,
                     "variant_number": attempt.exercise.variant_number,
                     "question_title": attempt.exercise.title,
                     "instructions": attempt.exercise.instructions,

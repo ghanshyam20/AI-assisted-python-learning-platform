@@ -13,10 +13,10 @@ class AIQuotaExceeded(Exception):
 
 def reserve_ai_request(student):
     student_limit = int(
-        os.getenv("AI_REQUESTS_PER_STUDENT_DAY", "30")
+        os.getenv("AI_REQUESTS_PER_STUDENT_DAY", "0")
     )
     project_limit = int(
-        os.getenv("AI_REQUESTS_PROJECT_DAY", "100")
+        os.getenv("AI_REQUESTS_PROJECT_DAY", "0")
     )
 
     today = timezone.localdate()
@@ -46,12 +46,12 @@ def reserve_ai_request(student):
             status__in=["reserved", "completed"],
         ).count()
 
-        if student_used >= student_limit:
+        if student_limit > 0 and student_used >= student_limit:
             raise AIQuotaExceeded(
                 "You have reached your daily AI request limit."
             )
 
-        if project_used >= project_limit:
+        if project_limit > 0 and project_used >= project_limit:
             raise AIQuotaExceeded(
                 "PyLearn has reached its daily AI request limit."
             )

@@ -53,7 +53,7 @@ class LessonExercisePoolTests(TestCase):
     @patch("learning.lesson_exercise_views.validate_reference_solution", return_value=True)
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_pool_is_saved_and_reused(self, mock_generate, mock_validate):
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
 
         first = self.client.post(self.url, {"slot": 1}, format="json")
         self.assertEqual(first.status_code, 200, first.data)
@@ -64,7 +64,7 @@ class LessonExercisePoolTests(TestCase):
                 lesson=self.lesson,
                 lesson_slot=1,
             ).count(),
-            3,
+            1,
         )
 
         second = self.client.post(self.url, {"slot": 1}, format="json")
@@ -94,7 +94,7 @@ class LessonExercisePoolTests(TestCase):
     @patch("learning.lesson_exercise_views.validate_reference_solution", return_value=True)
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_variant_switch_is_saved_and_reused(self, mock_generate, mock_validate):
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
 
         first = self.client.post(self.url, {"slot": 1}, format="json")
         self.assertEqual(first.status_code, 200, first.data)
@@ -118,20 +118,20 @@ class LessonExercisePoolTests(TestCase):
         self.assertEqual(restored.data["id"], switched.data["id"])
         self.assertEqual(restored.data["variant_number"], 2)
 
-        self.assertEqual(mock_generate.call_count, 1)
+        self.assertEqual(mock_generate.call_count, 2)
         self.assertEqual(
             Exercise.objects.filter(
                 student=self.student,
                 lesson=self.lesson,
                 lesson_slot=1,
             ).count(),
-            3,
+            2,
         )
 
     @patch("learning.lesson_exercise_views.validate_reference_solution", return_value=True)
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_completed_slot_cannot_switch_variant(self, mock_generate, mock_validate):
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
 
         created = self.client.post(self.url, {"slot": 1}, format="json")
         self.assertEqual(created.status_code, 200, created.data)
@@ -163,7 +163,7 @@ class LessonExercisePoolTests(TestCase):
     @patch("learning.lesson_exercise_views.validate_reference_solution", return_value=True)
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_code_is_saved_separately_for_each_variant(self, mock_generate, mock_validate):
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
 
         created = self.client.post(self.url, {"slot": 1}, format="json")
         self.assertEqual(created.status_code, 200, created.data)
@@ -214,12 +214,12 @@ class LessonExercisePoolTests(TestCase):
         self.assertEqual(switched_back.status_code, 200, switched_back.data)
         self.assertEqual(switched_back.data["saved_code"], first_code)
 
-        self.assertEqual(mock_generate.call_count, 1)
+        self.assertEqual(mock_generate.call_count, 2)
 
     @patch("learning.lesson_exercise_views.validate_reference_solution", return_value=True)
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_hints_remain_shared_across_variants(self, mock_generate, mock_validate):
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
 
         created = self.client.post(self.url, {"slot": 1}, format="json")
         self.assertEqual(created.status_code, 200, created.data)
@@ -264,17 +264,17 @@ class LessonExercisePoolTests(TestCase):
             slot=1,
         )
         self.assertEqual(progress.hint_level, 3)
-        self.assertEqual(mock_generate.call_count, 1)
+        self.assertEqual(mock_generate.call_count, 2)
 
     @patch("learning.lesson_exercise_views.validate_reference_solution")
     @patch("learning.lesson_exercise_views.generate_lesson_exercises")
     def test_invalid_reference_solution_is_not_saved(
         self, mock_generate, mock_validate
     ):
-        """Reject the entire exercise pool if a reference solution fails."""
+        """Reject a variant if its reference solution never validates."""
         from .exercise_validation import ExerciseValidationError
 
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
         mock_validate.side_effect = ExerciseValidationError(
             "Reference solution failed."
         )
@@ -300,14 +300,12 @@ class LessonExercisePoolTests(TestCase):
     def test_generation_recovers_after_invalid_first_batch(
         self, mock_generate, mock_validate
     ):
-        """A valid retry saves all three questions together."""
+        """A valid retry saves exactly one verified question."""
         from .exercise_validation import ExerciseValidationError
 
-        mock_generate.return_value = self.generated_questions()
+        mock_generate.side_effect = [[question] for question in self.generated_questions()]
         mock_validate.side_effect = [
             ExerciseValidationError("Reference solution failed."),
-            True,
-            True,
             True,
         ]
 
@@ -317,12 +315,12 @@ class LessonExercisePoolTests(TestCase):
 
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(mock_generate.call_count, 2)
-        self.assertEqual(mock_validate.call_count, 4)
+        self.assertEqual(mock_validate.call_count, 2)
         self.assertEqual(
             Exercise.objects.filter(
                 student=self.student,
                 lesson=self.lesson,
                 lesson_slot=1,
             ).count(),
-            3,
+            1,
         )

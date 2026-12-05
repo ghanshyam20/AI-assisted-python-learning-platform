@@ -68,6 +68,7 @@ class Exercise(models.Model):
     # Lesson assessments use six slots, each with three question variants.
     # Independent Coding Practice exercises leave these fields empty.
     lesson_slot = models.PositiveSmallIntegerField(null=True, blank=True)
+    round_number = models.PositiveIntegerField(default=1)
     variant_number = models.PositiveSmallIntegerField(null=True, blank=True)
 
     # Keep unfinished work available when the student returns to the lesson.
@@ -81,7 +82,7 @@ class Exercise(models.Model):
             # A student gets one stored question per variant in each lesson slot.
             # Practice exercises have no slot, so they are not restricted here.
             models.UniqueConstraint(
-                fields=["student", "lesson", "lesson_slot", "variant_number"],
+                fields=["student", "lesson", "lesson_slot", "variant_number", "round_number"],
                 condition=models.Q(
                     lesson__isnull=False,
                     lesson_slot__isnull=False,
@@ -109,6 +110,17 @@ class Exercise(models.Model):
         return self.title
 
 
+class LessonPracticeState(models.Model):
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    current_round = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["student", "lesson"], name="unique_student_lesson_practice_state"
+        )]
+
+
 class LessonExerciseProgress(models.Model):
     """Tracks one student's progress through a lesson exercise slot."""
 
@@ -122,6 +134,7 @@ class LessonExerciseProgress(models.Model):
     )
     slot = models.PositiveSmallIntegerField()
     active_variant = models.PositiveSmallIntegerField(default=1)
+    round_number = models.PositiveIntegerField(default=1)
     hint_level = models.PositiveSmallIntegerField(default=0)
     completed_at = models.DateTimeField(null=True, blank=True)
     xp_awarded = models.PositiveSmallIntegerField(default=0)
@@ -259,3 +272,15 @@ class PageBlock(models.Model):
 
     def __str__(self):
         return f"{self.get_block_type_display()} - {self.page.title}"
+
+
+class LessonTutorMessage(models.Model):
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE)
+    role = models.CharField(max_length=10, choices=[("user", "Student"), ("assistant", "Tutor")])
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+        indexes = [models.Index(fields=["student", "lesson", "id"], name="tutor_student_lesson_idx")]
