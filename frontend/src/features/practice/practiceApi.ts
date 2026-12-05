@@ -94,3 +94,87 @@ export async function getExerciseHint(
 
   return result as ExerciseHint
 }
+
+
+export type PracticeSubmission = {
+  passed: boolean
+  completed: boolean
+  feedback: string
+  xp_awarded: number
+}
+
+export async function submitPracticeExercise(
+  exerciseId: number,
+  code: string,
+): Promise<PracticeSubmission> {
+  await fetch('/api/auth/csrf/', { credentials: 'include' })
+
+  const token = getCookie('csrftoken')
+  if (!token) {
+    throw new Error('Unable to initialize secure request.')
+  }
+
+  const response = await fetch(
+    `/api/learning/exercises/${exerciseId}/submit/`,
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': token,
+      },
+      body: JSON.stringify({ code }),
+    },
+  )
+
+  const result = await response.json()
+
+  if (!response.ok) {
+    throw new Error(result.detail ?? 'Unable to submit your code.')
+  }
+
+  return result as PracticeSubmission
+}
+
+
+export type PracticeHistoryAttempt = {
+  id: number
+  submitted_code: string
+  passed: boolean
+  feedback: string
+  xp_awarded: number
+  submitted_at: string
+}
+
+export type PracticeHistoryExercise = {
+  id: number
+  title: string
+  instructions: string
+  topic: string
+  difficulty: string
+  hint_level: number
+  completed: boolean
+  created_at: string
+  xp_awarded: number
+  attempts: PracticeHistoryAttempt[]
+}
+
+export type PracticeHistory = {
+  total_exercises: number
+  completed_exercises: number
+  total_attempts: number
+  practice_xp: number
+  exercises: PracticeHistoryExercise[]
+}
+
+export async function getPracticeHistory(): Promise<PracticeHistory> {
+  const response = await fetch('/api/learning/exercises/history/', {
+    credentials: 'include',
+  })
+
+  if (!response.ok) {
+    throw new Error('Unable to load your practice history.')
+  }
+
+  return response.json() as Promise<PracticeHistory>
+}

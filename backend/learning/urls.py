@@ -2,7 +2,7 @@ from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHis
 from .lesson_exercise_views import LessonExercisePoolView, LessonPracticeAgainView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
 from .lesson_ai_views import LessonAIView
 from .lesson_quiz_views import LessonQuizView, LessonQuizAnswerView, LessonQuizHistoryView
-from .exercise_views import GenerateExerciseView, ExerciseHintView
+from .exercise_views import GenerateExerciseView, ExerciseHintView, FreePracticeSubmitView, FreePracticeHistoryView
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from .management_api import (
@@ -51,6 +51,8 @@ urlpatterns = [
     path("lessons/<slug:slug>/ai/", LessonAIView.as_view(), name="lesson-ai"),
     path("exercises/<int:exercise_id>/hint/", ExerciseHintView.as_view(), name="exercise-hint"),
     path("exercises/generate/", GenerateExerciseView.as_view(), name="generate-exercise"),
+    path("exercises/history/", FreePracticeHistoryView.as_view(), name="free-practice-history"),
+    path("exercises/<int:exercise_id>/submit/", FreePracticeSubmitView.as_view(), name="free-practice-submit"),
     path("chapters/", ChapterListView.as_view(), name="chapters"),
     path(
         "lessons/<slug:slug>/",
