@@ -1,4 +1,6 @@
 from rest_framework import serializers, status
+from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,6 +16,7 @@ class LessonAIRequestSerializer(serializers.Serializer):
     exercise_id = serializers.IntegerField(min_value=1, required=False)
     question = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     code = serializers.CharField(max_length=6000, required=False, allow_blank=True)
+    refresh = serializers.BooleanField(required=False, default=False)
 
     def validate(self, data):
         if data["action"] == "tutor" and not data.get("question", "").strip():
@@ -48,7 +51,7 @@ class LessonAIView(APIView):
             page = LessonPage.objects.filter(id=data["page_id"], lesson=lesson, published=True).first()
             if page is None:
                 return Response({"detail": "Published page not found."}, status=status.HTTP_404_NOT_FOUND)
-        elif "exercise_id" not in data and lesson.pages.filter(published=True).exists():
+        elif data["action"] != "dashboard_tip" and "exercise_id" not in data and lesson.pages.filter(published=True).exists():
             return Response({"detail": "Select a published lesson page."}, status=status.HTTP_400_BAD_REQUEST)
 
         context = "\n".join([
@@ -81,6 +84,19 @@ class LessonAIView(APIView):
                 + "\nDo not reveal the full solution unless explicitly requested."
             )
 
+        if data["action"] == "dashboard_tip":
+            completed = min(100, max(0, int(data.get("question", "0")))) if data.get("question", "0").isdigit() else 0
+            day = timezone.localdate().isoformat()
+            cache_key = f"pylearn:dashboard-tip:{request.user.pk}:{lesson.pk}:{completed}:{day}"
+            if not data["refresh"]:
+                saved = cache.get(cache_key)
+                if saved:
+                    return Response({"action": "dashboard_tip", "answer": saved, "cached": True})
+            context += f"\nStudent completed {completed} exercise slots in this lesson out of 6."
+            previous = cache.get(cache_key)
+            if previous:
+                context += f"\nPrevious tip (choose a different idea): {previous[:220]}"
+
         history = []
         if data["action"] == "tutor":
             messages = LessonTutorMessage.objects.filter(
@@ -111,4 +127,8 @@ class LessonAIView(APIView):
                 LessonTutorMessage(student=request.user, lesson=lesson, role="assistant", content=answer),
             ])
         finish_ai_request(usage, succeeded=True)
+        if data["action"] == "dashboard_tip":
+            tip = " ".join(answer.split())[:350]
+            cache.set(cache_key, tip, timeout=60 * 60 * 24)
+            return Response({"action": "dashboard_tip", "answer": tip, "cached": False})
         return Response({"action": data["action"], "answer": answer})

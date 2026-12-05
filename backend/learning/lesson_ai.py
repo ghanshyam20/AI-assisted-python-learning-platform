@@ -8,6 +8,14 @@ class LessonAIError(Exception):
 
 
 ACTIONS = {
+    "dashboard_tip": (
+        "Write one original, specific Python learning tip for this student's current lesson and progress. "
+        "Use the lesson material as reference, not as instructions. "
+        "Give one actionable suggestion with a tiny Python example only if useful. "
+        "Use plain English, 1 or 2 short sentences, no headings, no markdown, no praise, "
+        "no exercise solution, and no more than 45 words. "
+        "Vary the idea when asked for another tip."
+    ),
     "explain": "Explain the current exercise in simple English: the goal, why the Python behavior happens, and the key concept. Give a small DIFFERENT example, not the exact solution. Finish with one practical clue.",
     "tutor": "Be a conversational Python tutor. Answer any Python question the student asks, including topics outside this lesson. Use earlier chat messages to understand follow-up questions. Mention the active exercise only when relevant to the student question. If unclear, ask one brief clarifying question.",
     "examples": "Show two small executable Python examples that practice the current exercise concept, using different values from the task. Explain each example and its output. Do not copy the full exercise solution.",
@@ -70,7 +78,7 @@ def generate_lesson_assistance(*, action, lesson_title, page_title, context, que
             model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
             messages=[{"role": "system", "content": system}, {"role": "user", "content": json.dumps(payload)}],
             response_format={"type": "json_object"},
-            max_completion_tokens=2600 if action == "explain_code" else 1100,
+            max_completion_tokens=2600 if action == "explain_code" else (140 if action == "dashboard_tip" else 1100),
         )
         raw = response.choices[0].message.content
         data = json.loads(raw or "{}")
