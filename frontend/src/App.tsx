@@ -1,3 +1,11 @@
+import { VerifyEmailPage } from './features/account/VerifyEmailPage'
+import { lazy, Suspense } from "react";
+
+const AdminDashboard = lazy(
+  () => import("./features/admin/AdminDashboard")
+);
+import { LessonPage } from './features/lessons/LessonPage'
+import { StudentAccountPage } from './features/account/StudentAccountPage'
 import { BrowserRouter, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import {
@@ -6,11 +14,13 @@ import {
   Code2,
   LayoutDashboard,
   TrendingUp,
+  UserRound,
 } from 'lucide-react'
 
 import { LandingPage } from './features/landing/LandingPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { AdminLoginPage } from './features/auth/AdminLoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import { authApi } from './lib/api'
 import {
@@ -28,6 +38,7 @@ const studentNavigation = [
   { path: '/lessons', label: 'Lessons', icon: BookOpen },
   { path: '/practice', label: 'Practice', icon: Code2 },
   { path: '/progress', label: 'My Progress', icon: TrendingUp },
+  { path: '/account', label: 'My Account', icon: UserRound },
 ]
 
 function StudentLayout({ children }: { children: React.ReactNode }) {
@@ -93,6 +104,8 @@ function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/admin-login" element={<AdminLoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
         <Route
@@ -104,6 +117,10 @@ function App() {
           element={<StudentLayout><Lessons /></StudentLayout>}
         />
         <Route
+          path="/lessons/:slug"
+          element={<StudentLayout><LessonPage /></StudentLayout>}
+        />
+        <Route
           path="/practice"
           element={<StudentLayout><Practice /></StudentLayout>}
         />
@@ -112,6 +129,22 @@ function App() {
           element={<StudentLayout><Progress /></StudentLayout>}
         />
 
+        <Route
+          path="/account"
+          element={<StudentLayout><StudentAccountPage /></StudentLayout>}
+        />
+
+        {/* Only authenticated Django staff may access content management. */}
+        <Route
+          path="/admin-dashboard"
+          element={
+            <ProtectedRoute requireStaff>
+              <Suspense fallback={<p>Loading admin dashboard...</p>}>
+                <AdminDashboard />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>

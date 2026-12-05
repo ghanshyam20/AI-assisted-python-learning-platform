@@ -1,0 +1,217 @@
+"""Grade lesson exercises using the isolated code execution service."""
+
+import ast
+
+from .function_grading import build_function_test_code
+from .grading_results import function_result_matches
+from .grading_schema import InvalidGradingSchema, validate_test_cases
+from .judge0_client import execute_python
+
+
+class AssessmentConfigurationError(ValueError):
+    """The stored exercise cannot be assessed safely."""
+
+
+
+def check_required_concepts(code, concepts):
+    """Check that submitted code uses the concepts required by the exercise."""
+
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, TypeError, ValueError):
+        return False
+
+    for concept in concepts:
+        if not isinstance(concept, dict):
+            return False
+
+        if concept.get("type") == "variable_assignment":
+            name = concept.get("name")
+
+            if not isinstance(name, str) or not name.isidentifier():
+                return False
+
+            # Find a direct assignment to the variable requested in the exercise.
+            assignments = [
+                node for node in ast.walk(tree)
+                if isinstance(node, ast.Assign)
+                and any(
+                    isinstance(target, ast.Name) and target.id == name
+                    for target in node.targets
+                )
+            ]
+
+            if not assignments:
+                return False
+
+            # Require the variable to appear in a print expression.
+            # An unused assignment followed by a hardcoded print must fail.
+            variable_printed = any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "print"
+                and any(
+                    isinstance(child, ast.Name)
+                    and isinstance(child.ctx, ast.Load)
+                    and child.id == name
+                    for arg in node.args
+                    for child in ast.walk(arg)
+                )
+                for node in ast.walk(tree)
+            )
+
+            if not variable_printed:
+                return False
+
+        elif concept.get("type") in ("int_conversion", "float_conversion", "str_conversion"):
+            function = concept["type"].split("_")[0]
+            name = concept.get("name")
+            # The converted result must be stored in the requested variable.
+            converted = any(
+                isinstance(node, ast.Assign)
+                and any(isinstance(target, ast.Name) and target.id == name for target in node.targets)
+                and isinstance(node.value, ast.Call)
+                and isinstance(node.value.func, ast.Name)
+                and node.value.func.id == function
+                and len(node.value.args) == 1
+                and not node.value.keywords
+                for node in ast.walk(tree)
+            )
+            if not converted:
+                return False
+            printed = any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "print"
+                and any(isinstance(child, ast.Name) and child.id == name
+                        for arg in node.args for child in ast.walk(arg))
+                for node in ast.walk(tree)
+            )
+            if not printed:
+                return False
+
+        else:
+            return False
+
+    return True
+
+
+def grade_lesson_code(code, test_cases):
+    """Return whether all configured tests pass."""
+
+    try:
+        mode = validate_test_cases(test_cases)
+    except InvalidGradingSchema as error:
+        raise AssessmentConfigurationError(
+            "Invalid exercise tests."
+        ) from error
+
+    if mode == "output":
+        concepts = test_cases[0].get("required_concepts", [])
+
+        if not check_required_concepts(code, concepts):
+            return False
+
+        # Multiple output cases require input fixtures, which are not
+        # implemented yet. Never silently grade only the first case.
+        if len(test_cases) != 1:
+            raise AssessmentConfigurationError(
+                "Multiple output tests are not supported yet."
+            )
+
+        result = execute_python(code)
+
+        return (
+            result.get("status_id") == 3
+            and isinstance(result.get("stdout"), str)
+            and result["stdout"].strip()
+            == test_cases[0]["expected_output"].strip()
+        )
+
+    if mode == "variable_print_types":
+        # Check the student's own values instead of expecting example values.
+        try:
+            tree = ast.parse(code)
+        except (SyntaxError, ValueError, TypeError):
+            return False
+
+        required = test_cases[0]["variables"]
+        names = [item["name"] for item in required]
+        values = {}
+        printed = []
+
+        for statement in tree.body:
+            if isinstance(statement, ast.Assign):
+                if len(statement.targets) != 1:
+                    return False
+
+                target = statement.targets[0]
+                if not isinstance(target, ast.Name):
+                    return False
+
+                if target.id not in names or target.id in values:
+                    return False
+
+                try:
+                    value = ast.literal_eval(statement.value)
+                except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                    return False
+
+                values[target.id] = value
+
+            elif isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+                call = statement.value
+
+                if not isinstance(call.func, ast.Name) or call.func.id != "print":
+                    return False
+
+                if len(call.args) != 1 or call.keywords:
+                    return False
+
+                if not isinstance(call.args[0], ast.Name):
+                    return False
+
+                printed.append(call.args[0].id)
+
+            else:
+                return False
+
+        if printed != names or set(values) != set(names):
+            return False
+
+        python_types = {"str": str, "int": int, "float": float}
+
+        for item in required:
+            if type(values[item["name"]]) is not python_types[item["type"]]:
+                return False
+
+        expected_output = "\n".join(str(values[name]) for name in names)
+
+        result = execute_python(code)
+
+        return (
+            result.get("status_id") == 3
+            and isinstance(result.get("stdout"), str)
+            and result["stdout"].strip() == expected_output
+        )
+
+    if mode == "function":
+        for case in test_cases:
+            test_program = build_function_test_code(
+                code,
+                case["function_name"],
+                case["args"],
+            )
+
+            result = execute_python(test_program)
+
+            if not function_result_matches(
+                result, case["expected"]
+            ):
+                return False
+
+        return True
+
+    raise AssessmentConfigurationError(
+        "Unsupported assessment format."
+    )

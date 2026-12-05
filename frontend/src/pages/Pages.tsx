@@ -1,3 +1,6 @@
+import { StudentProgressPage } from '../features/progress/StudentProgressPage'
+import { PracticePage } from '../features/practice/PracticePage'
+import { LessonsCatalog } from '../features/lessons/LessonsCatalog'
 import '../features/dashboard/dashboard.css'
 import { PythonTipCard } from '../features/dashboard/PythonTipCard'
 import { useEffect, useState } from 'react'
@@ -124,30 +127,15 @@ export function Dashboard() {
 }
 
 export function Lessons() {
-  return (
-    <Page
-      title="Python Lessons"
-      description="Learn Python concepts through structured lessons."
-    />
-  )
+  return <LessonsCatalog />
 }
 
 export function Practice() {
-  return (
-    <Page
-      title="Coding Practice"
-      description="Improve your Python skills by solving exercises."
-    />
-  )
+  return <PracticePage />
 }
 
 export function Progress() {
-  return (
-    <Page
-      title="My Progress"
-      description="Track your learning journey and completed exercises."
-    />
-  )
+  return <StudentProgressPage />
 }
 
 export function Login() {

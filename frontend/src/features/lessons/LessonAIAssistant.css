@@ -1,0 +1,849 @@
+.pylearn-ai{margin:28px 0;padding:24px;border:1px solid #dbe4f3;border-radius:18px;background:linear-gradient(135deg,#f7faff,#fff 70%);box-shadow:0 10px 28px rgba(20,45,90,.04)}
+.pylearn-ai__heading{display:flex;align-items:center;gap:12px;margin-bottom:20px}.pylearn-ai__heading h2{margin:0;font-size:21px;color:#101c35}.pylearn-ai__heading p{margin:4px 0 0;color:#64748b;font-size:13px}.pylearn-ai__symbol{display:grid;place-items:center;width:42px;height:42px;background:#e9efff;color:#2456d8;border-radius:12px}.pylearn-ai__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pylearn-ai__action{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;color:#24324b;cursor:pointer;transition:transform .16s,box-shadow .16s,border-color .16s}.pylearn-ai__action:hover{transform:translateY(-2px);box-shadow:0 6px 16px #152f5210}.pylearn-ai__action.is-active{border-color:#2456d8;background:#f0f5ff}.pylearn-ai__action span{display:flex;flex-direction:column;gap:3px}.pylearn-ai__action strong{font-size:13px}.pylearn-ai__action small{color:#64748b;font-size:11px}.pylearn-ai__field{display:flex;flex-direction:column;gap:7px;margin-top:18px;font-size:13px;font-weight:600}.pylearn-ai__field textarea{font:inherit;font-weight:400;border:1px solid #cbd5e1;border-radius:10px;padding:12px;width:100%;box-sizing:border-box;resize:vertical}.pylearn-ai__run{margin-top:18px;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;background:#2456d8;color:white;padding:11px 16px;font-weight:600;cursor:pointer}.pylearn-ai__run:disabled{opacity:.6;cursor:wait}.pylearn-ai__answer{margin-top:18px;padding:18px;border:1px solid #dbe4f3;background:#fff;border-radius:12px;color:#263348}.pylearn-ai__answer div{white-space:pre-wrap;line-height:1.65;margin:12px 0}.pylearn-ai__answer small{color:#64748b}.pylearn-ai__error{color:#b42318;font-size:13px}.pylearn-ai__spin{animation:pylearn-spin 1s linear infinite}@keyframes pylearn-spin{to{transform:rotate(360deg)}}@media(max-width:620px){.pylearn-ai{padding:16px}.pylearn-ai__grid{grid-template-columns:1fr}}@media(prefers-reduced-motion:reduce){.pylearn-ai__action,.pylearn-ai__spin{transition:none;animation:none}}
+
+.pylearn-ai__answer{padding:0;overflow:hidden;border-color:#d6e2f5;box-shadow:0 12px 30px rgba(30,58,100,.06)}
+.pylearn-ai__answer-heading{display:flex;align-items:center;gap:9px;padding:15px 18px;background:#eff5ff;color:#1d4ed8;border-bottom:1px solid #dbe6f8}
+.pylearn-ai__answer-heading strong{font-size:14px;color:#162a4a}
+.pylearn-ai__answer-heading span{margin-left:auto;font-size:11px;font-weight:600;color:#526b90}
+.pylearn-ai__answer-content{padding:6px 20px 14px;overflow-wrap:anywhere}
+.pylearn-ai__answer-content p{margin:14px 0;white-space:pre-wrap;line-height:1.75;color:#263348}
+.pylearn-ai__answer-content h3{margin:18px 0 8px;font-size:15px;color:#172c4c}
+.pylearn-ai__code-block{margin:16px 0;border-radius:12px;overflow:hidden;background:#101b2c;color:#e5edf8;border:1px solid #26354d}
+.pylearn-ai__code-label{display:flex;align-items:center;gap:7px;padding:9px 13px;background:#1a2940;color:#a8c0e0;font-size:12px}
+.pylearn-ai__code-label button{margin-left:auto;padding:3px 9px;border:1px solid #51637c;background:transparent;color:#e5edf8;border-radius:6px;cursor:pointer}
+.pylearn-ai__code-block pre{margin:0;padding:16px;overflow-x:auto;font-size:13px;line-height:1.65;white-space:pre}
+.pylearn-ai__answer-footer{display:flex;align-items:flex-start;gap:8px;padding:12px 18px;border-top:1px solid #e6edf7;background:#f8faff;color:#66758b;font-size:12px}
+
+.pylearn-ai__chat{display:flex;flex-direction:column;gap:12px;margin-top:18px;padding:14px;max-height:460px;overflow-y:auto;border:1px solid #dbe4f3;border-radius:14px;background:#f8faff}
+.pylearn-ai__chat-empty{font-size:13px;color:#64748b;text-align:center;padding:18px}
+.pylearn-ai__bubble{max-width:90%;padding:12px 15px;border-radius:14px;background:white;border:1px solid #dbe4f3;overflow-wrap:anywhere}
+.pylearn-ai__bubble--user{align-self:flex-end;background:#eaf1ff;border-color:#c5d6ff}
+.pylearn-ai__bubble--assistant{align-self:flex-start}
+.pylearn-ai__bubble strong{font-size:12px;color:#2456d8}
+.pylearn-ai__bubble p{white-space:pre-wrap;margin:7px 0 0;line-height:1.6;font-size:13px}
+
+
+/* Python tutor chat layout */
+.pylearn-ai__chat {
+  gap: 20px;
+  min-height: 260px;
+  max-height: 620px;
+  padding: 24px;
+  margin-top: 20px;
+  overflow-y: auto;
+  border: 1px solid #dce5f2;
+  border-radius: 18px;
+  background: #f5f8fd;
+  scroll-behavior: smooth;
+}
+
+.pylearn-ai__bubble {
+  width: fit-content;
+  max-width: 88%;
+  padding: 18px 22px;
+  border: 1px solid #dfe7f2;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(20, 45, 80, 0.045);
+  overflow-wrap: anywhere;
+}
+
+.pylearn-ai__bubble--user {
+  align-self: flex-end;
+  background: #e7efff;
+  border-color: #cbdcff;
+  border-bottom-right-radius: 5px;
+}
+
+.pylearn-ai__bubble--assistant {
+  align-self: flex-start;
+  border-bottom-left-radius: 5px;
+}
+
+.pylearn-ai__bubble strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #2456d8;
+}
+
+.pylearn-ai__bubble p {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.85;
+  color: #24334b;
+  white-space: pre-wrap;
+}
+
+.pylearn-ai__chat-empty {
+  align-self: center;
+  margin: auto;
+  padding: 30px 16px;
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: center;
+  color: #64748b;
+}
+
+.pylearn-ai:has(.pylearn-ai__chat) .pylearn-ai__field {
+  margin-top: 22px;
+  font-size: 14px;
+  color: #24334b;
+}
+
+.pylearn-ai:has(.pylearn-ai__chat) .pylearn-ai__field textarea {
+  min-height: 100px;
+  padding: 16px 18px;
+  border: 1px solid #cbd7e8;
+  border-radius: 14px;
+  background: #ffffff;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #17243b;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.pylearn-ai:has(.pylearn-ai__chat) .pylearn-ai__field textarea:focus {
+  border-color: #3974e8;
+  box-shadow: 0 0 0 4px rgba(57, 116, 232, 0.1);
+}
+
+.pylearn-ai:has(.pylearn-ai__chat) .pylearn-ai__run {
+  margin-top: 18px;
+  padding: 13px 20px;
+  border-radius: 11px;
+  font-size: 14px;
+  box-shadow: 0 4px 12px rgba(36, 86, 216, 0.14);
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__chat {
+    min-height: 220px;
+    max-height: 480px;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .pylearn-ai__bubble {
+    max-width: 96%;
+    padding: 14px 16px;
+  }
+
+  .pylearn-ai__bubble p {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+}
+
+/* Python tutor send button */
+/* Python tutor send button */
+.pylearn-ai__tutor-compose {
+  margin-top: 20px;
+}
+
+.pylearn-ai__tutor-compose .pylearn-ai__field {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #253650;
+}
+
+.pylearn-ai__tutor-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.pylearn-ai__tutor-input-row textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 100px;
+  padding: 16px 18px;
+  border: 1px solid #cbd7e8;
+  border-radius: 14px;
+  background: #fff;
+  color: #17243b;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.65;
+  resize: vertical;
+  outline: none;
+}
+
+.pylearn-ai__tutor-input-row textarea:focus {
+  border-color: #3974e8;
+  box-shadow: 0 0 0 4px rgba(57, 116, 232, 0.1);
+}
+
+.pylearn-ai__send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 14px;
+  background: #0d9488;
+  color: white;
+  font-size: 23px;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.pylearn-ai__send:hover:not(:disabled) {
+  background: #0f766e;
+  transform: translateY(-2px);
+}
+
+.pylearn-ai__send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pylearn-ai__send:focus-visible {
+  outline: 3px solid #99f6e4;
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__tutor-input-row {
+    gap: 8px;
+  }
+
+  .pylearn-ai__send {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+}
+
+
+/* Tutor conversation polish */
+.pylearn-ai__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-height: 280px;
+  max-height: 590px;
+  padding: 24px;
+  border: 1px solid #dce5f3;
+  border-radius: 18px;
+  background: #f3f7fd;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b7c9e2 transparent;
+}
+
+.pylearn-ai__bubble {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: fit-content;
+  max-width: 88%;
+  padding: 18px 20px;
+  border-radius: 17px;
+  overflow-wrap: anywhere;
+}
+
+.pylearn-ai__bubble--user {
+  align-self: flex-end;
+  max-width: 76%;
+  color: #ffffff;
+  background: #2563eb;
+  border: 1px solid #1d4ed8;
+  border-bottom-right-radius: 5px;
+  box-shadow: 0 5px 15px rgba(37, 99, 235, 0.13);
+}
+
+.pylearn-ai__bubble--user strong {
+  color: #bfdbfe;
+}
+
+.pylearn-ai__bubble--user p {
+  color: #ffffff;
+}
+
+.pylearn-ai__bubble--assistant {
+  align-self: flex-start;
+  background: #ffffff;
+  border: 1px solid #dbe5f2;
+  border-left: 3px solid #3b82f6;
+  border-bottom-left-radius: 5px;
+  box-shadow: 0 4px 14px rgba(30, 55, 95, 0.045);
+}
+
+.pylearn-ai__bubble--assistant strong {
+  color: #2563eb;
+}
+
+.pylearn-ai__bubble--assistant p {
+  color: #27364d;
+}
+
+.pylearn-ai__bubble strong {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.045em;
+}
+
+.pylearn-ai__bubble p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.pylearn-ai__chat-empty {
+  align-self: center;
+  margin: auto;
+  max-width: 320px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+.pylearn-ai__tutor-compose {
+  padding: 16px;
+  border: 1px solid #e0e8f4;
+  border-radius: 16px;
+  background: #f9fbff;
+}
+
+.pylearn-ai__tutor-compose .pylearn-ai__field {
+  color: #1e3a5f;
+  font-weight: 700;
+}
+
+.pylearn-ai__tutor-input-row textarea {
+  background: #ffffff;
+  border-color: #cbd9ed;
+}
+
+.pylearn-ai__send {
+  background: #0d9488;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.18);
+}
+
+.pylearn-ai__send:hover:not(:disabled) {
+  background: #0f766e;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__chat {
+    padding: 14px;
+    gap: 14px;
+    max-height: 480px;
+  }
+
+  .pylearn-ai__bubble {
+    max-width: 95%;
+    padding: 14px 15px;
+  }
+
+  .pylearn-ai__bubble--user {
+    max-width: 85%;
+  }
+
+  .pylearn-ai__bubble p {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .pylearn-ai__tutor-compose {
+    padding: 12px;
+  }
+}
+/* End tutor conversation polish */
+
+/* Send arrow angle */
+.pylearn-ai__send span {
+  display: inline-block;
+  transform: rotate(-35deg);
+}
+
+/* Keep the tutor send button at the bottom of the input. */
+.pylearn-ai__tutor-input-row {
+  align-items: flex-end;
+}
+
+.pylearn-ai__tutor-input-row .pylearn-ai__send {
+  align-self: flex-end;
+  margin-bottom: 0;
+}
+
+/* Tutor answers */
+.pylearn-ai__chat-markdown {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #26364c;
+  overflow-wrap: anywhere;
+}
+
+.pylearn-ai__chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.pylearn-ai__chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.pylearn-ai__chat-markdown p {
+  margin: 0 0 12px;
+}
+
+.pylearn-ai__chat-markdown h2,
+.pylearn-ai__chat-markdown h3,
+.pylearn-ai__chat-markdown h4 {
+  color: #173c78;
+  font-weight: 750;
+  margin: 18px 0 8px;
+  line-height: 1.4;
+}
+
+.pylearn-ai__chat-markdown ul,
+.pylearn-ai__chat-markdown ol {
+  margin: 8px 0 14px;
+  padding-left: 24px;
+}
+
+.pylearn-ai__chat-markdown li {
+  padding-left: 4px;
+  margin: 5px 0;
+}
+
+.pylearn-ai__chat-markdown li::marker {
+  color: #2563eb;
+}
+
+.pylearn-ai__chat-markdown strong {
+  color: #173c78;
+  font-weight: 750;
+}
+
+.pylearn-ai__chat-markdown :not(pre) > code {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #eaf1ff;
+  color: #1d4ed8;
+  font-size: 0.9em;
+}
+
+.pylearn-ai__chat-code {
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px solid #263a55;
+  border-radius: 10px;
+  background: #101d30;
+}
+
+.pylearn-ai__chat-code-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px;
+  background: #1c2e48;
+  color: #d7e5ff;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.pylearn-ai__chat-code-heading span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pylearn-ai__chat-code-heading button {
+  padding: 4px 10px;
+  border: 1px solid #526784;
+  border-radius: 5px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.pylearn-ai__chat-code-heading button:hover {
+  background: #304663;
+}
+
+.pylearn-ai__chat-code pre {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  color: #e2edff;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre;
+}
+
+.pylearn-ai__chat-code pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.pylearn-ai__chat-markdown blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid #3b82f6;
+  background: #f0f6ff;
+  border-radius: 0 6px 6px 0;
+}
+
+.pylearn-ai__chat-markdown a {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+/* Make each AI action easier to recognize and select. */
+.pylearn-ai__action {
+  position: relative;
+  min-height: 78px;
+  padding: 14px 15px;
+  gap: 12px;
+  border-color: #dce5f0;
+  box-shadow: 0 2px 6px rgba(30, 52, 90, .025);
+}
+
+.pylearn-ai__action-icon {
+  display: grid !important;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.pylearn-ai__action-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pylearn-ai__action-copy strong {
+  font-size: 13px;
+  font-weight: 750;
+  color: #17243b;
+}
+
+.pylearn-ai__action-copy small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.pylearn-ai__action-arrow {
+  color: #94a3b8;
+  font-size: 24px;
+  line-height: 1;
+  transition: transform .16s;
+}
+
+.pylearn-ai__action:hover .pylearn-ai__action-arrow {
+  transform: translateX(3px);
+  color: #2456d8;
+}
+
+.pylearn-ai__action:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.pylearn-ai__action.is-active {
+  border-color: #2563eb;
+  background: #f0f5ff;
+  box-shadow: inset 3px 0 #2563eb, 0 4px 14px rgba(37, 99, 235, .08);
+}
+
+.pylearn-ai__action:nth-child(1) .pylearn-ai__action-icon {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.pylearn-ai__action:nth-child(3) .pylearn-ai__action-icon {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.pylearn-ai__action:nth-child(4) .pylearn-ai__action-icon {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+.pylearn-ai__action:nth-child(5) .pylearn-ai__action-icon {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.pylearn-ai__action:nth-child(6) .pylearn-ai__action-icon {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__action {
+    min-height: 70px;
+  }
+}
+
+/* Keep the current question clear while students use the AI tools. */
+.pylearn-ai__exercise-context {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid #d6e3f5;
+  border-radius: 14px;
+  background: #f8faff;
+}
+
+.pylearn-ai__context-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  color: #2456d8;
+  font-size: 13px;
+}
+
+.pylearn-ai__exercise-context h3 {
+  margin: 0 0 12px;
+  color: #17243b;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.pylearn-ai__exercise-context p {
+  margin: 0;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.85;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__exercise-context {
+    padding: 15px;
+  }
+}
+
+/* Code explanations use separate reading cards. */
+.pylearn-ai__answer-content.pylearn-ai__chat-markdown:has(.pylearn-ai__explanation-grid) {
+  padding: 24px;
+  background: #f5f8fd;
+}
+
+.pylearn-ai__explanation-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.pylearn-ai__explanation-card {
+  min-width: 0;
+  padding: 24px 26px;
+  border: 1px solid #dce5f1;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(27, 49, 85, 0.045);
+}
+
+.pylearn-ai__explanation-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8eef6;
+}
+
+.pylearn-ai__explanation-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #e8f0ff;
+  color: #2456d8;
+}
+
+.pylearn-ai__explanation-heading small {
+  display: block;
+  margin-bottom: 3px;
+  color: #71819b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+}
+
+.pylearn-ai__explanation-heading h3 {
+  margin: 0;
+  color: #162944;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.pylearn-ai__explanation-body {
+  color: #334155;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.pylearn-ai__answer-content.pylearn-ai__chat-markdown .pylearn-ai__explanation-body p {
+  margin: 0 0 14px;
+  color: #334155;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.8;
+}
+
+.pylearn-ai__explanation-body > :first-child {
+  margin-top: 0;
+}
+
+.pylearn-ai__explanation-body > :last-child {
+  margin-bottom: 0;
+}
+
+.pylearn-ai__explanation-body ul,
+.pylearn-ai__explanation-body ol {
+  margin: 10px 0 14px;
+  padding-left: 24px;
+}
+
+.pylearn-ai__explanation-body li {
+  margin: 6px 0;
+  padding-left: 4px;
+  color: #334155;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.75;
+}
+
+.pylearn-ai__explanation-body :not(pre) > code {
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #eaf0fb;
+  color: #1d4ed8;
+  font-size: 0.9em;
+}
+
+.pylearn-ai__explanation-body pre {
+  margin: 14px 0;
+  padding: 18px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: #142238;
+  color: #e7eefb;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.pylearn-ai__explanation-card--real-life {
+  border-color: #b6e3d0;
+  background: #f3fbf7;
+}
+
+.pylearn-ai__explanation-card--real-life .pylearn-ai__explanation-icon {
+  background: #d7f5e4;
+  color: #047857;
+}
+
+.pylearn-ai__explanation-card--real-life .pylearn-ai__explanation-heading {
+  border-bottom-color: #d4eee1;
+}
+
+.pylearn-ai__explanation-card--takeaway {
+  border-color: #d9cdf5;
+  background: #faf7ff;
+}
+
+.pylearn-ai__explanation-card--takeaway .pylearn-ai__explanation-icon {
+  background: #eee5ff;
+  color: #7c3aed;
+}
+
+.pylearn-ai__explanation-card--takeaway .pylearn-ai__explanation-heading {
+  border-bottom-color: #e7dcfa;
+}
+
+.pylearn-ai__explanation-card--behavior .pylearn-ai__explanation-icon {
+  background: #fff0d9;
+  color: #b45309;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__answer-content.pylearn-ai__chat-markdown:has(.pylearn-ai__explanation-grid) {
+    padding: 12px;
+  }
+
+  .pylearn-ai__explanation-card {
+    padding: 18px;
+  }
+
+  .pylearn-ai__explanation-heading h3 {
+    font-size: 17px;
+  }
+
+  .pylearn-ai__explanation-body,
+  .pylearn-ai__answer-content.pylearn-ai__chat-markdown .pylearn-ai__explanation-body p,
+  .pylearn-ai__explanation-body li {
+    font-size: 15px;
+  }
+}
+
+
+/* Distinct colors and readable text for each explanation section. */
+.pylearn-ai__explanation-card--overview {
+  border-color: #bfdbfe;
+  background: #f0f7ff;
+}
+
+.pylearn-ai__explanation-card--steps {
+  border-color: #c7d2fe;
+  background: #f3f4ff;
+}
+
+.pylearn-ai__explanation-card--steps .pylearn-ai__explanation-icon {
+  background: #e0e7ff;
+  color: #4f46e5;
+}
+
+.pylearn-ai__explanation-card--behavior {
+  border-color: #f5d69c;
+  background: #fffaf0;
+}
+
+.pylearn-ai__explanation-card .pylearn-ai__explanation-body,
+.pylearn-ai__explanation-card .pylearn-ai__explanation-body p,
+.pylearn-ai__explanation-card .pylearn-ai__explanation-body li {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.75;
+  letter-spacing: normal;
+}
+
+.pylearn-ai__explanation-card .pylearn-ai__explanation-body strong {
+  font-weight: 650;
+}
+
+@media (max-width: 620px) {
+  .pylearn-ai__explanation-card .pylearn-ai__explanation-body,
+  .pylearn-ai__explanation-card .pylearn-ai__explanation-body p,
+  .pylearn-ai__explanation-card .pylearn-ai__explanation-body li {
+    font-size: 15px;
+  }
+}

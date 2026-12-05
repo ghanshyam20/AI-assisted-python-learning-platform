@@ -1,0 +1,430 @@
+.student-progress-page{max-width:1180px;margin:0 auto;color:#17233a}.student-progress-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:26px}.student-progress-eyebrow{font-size:11px;font-weight:800;letter-spacing:.11em;color:#3866c7}.student-progress-heading h1{font-size:30px;letter-spacing:-.7px;margin:8px 0}.student-progress-heading p,.student-progress-panel-title p{color:#65758b;margin:0;font-size:14px;line-height:1.6}.student-progress-refresh{display:inline-flex;align-items:center;gap:8px;border:1px solid #d5dfeb;border-radius:10px;background:#fff;color:#254574;font-size:13px;font-weight:700;padding:11px 15px;cursor:pointer}.student-progress-refresh:disabled{opacity:.55;cursor:wait}.student-progress-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}.student-progress-stat{background:#fff;border:1px solid #e0e7f0;border-radius:15px;padding:22px;display:flex;flex-direction:column;gap:9px;min-width:0}.student-progress-stat-icon{display:grid;place-items:center;width:39px;height:39px;background:#eff5ff;color:#3268d5;border-radius:11px}.student-progress-stat>span{font-size:13px;color:#627187}.student-progress-stat>strong{font-size:29px;letter-spacing:-.8px;line-height:1.2}.student-progress-panel{background:#fff;border:1px solid #e0e7f0;border-radius:16px;padding:24px;margin-bottom:22px}.student-progress-panel-title{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}.student-progress-panel-title h2{font-size:19px;margin:0 0 5px}.student-progress-panel-title a,.student-progress-lesson-footer a{display:inline-flex;align-items:center;gap:4px;color:#2459bf;font-size:13px;font-weight:700;text-decoration:none}.student-progress-lessons{display:grid;gap:12px}.student-progress-lesson{border:1px solid #e6ebf2;border-radius:12px;padding:18px}.student-progress-lesson-heading{display:flex;justify-content:space-between;gap:16px;align-items:center}.student-progress-lesson-chapter{font-size:11px;font-weight:700;color:#77869b}.student-progress-lesson h3{font-size:15px;margin:5px 0 0}.student-progress-status{border-radius:20px;background:#f1f5f9;color:#586b83;padding:6px 10px;font-size:11px;font-weight:700;white-space:nowrap}.student-progress-status.is-complete{background:#e8f7ef;color:#187449}.student-progress-track-label{display:flex;justify-content:space-between;margin:18px 0 8px;color:#64748b;font-size:12px}.student-progress-track-label strong{color:#254574}.student-progress-track{height:9px;border-radius:99px;background:#eaf0f8;overflow:hidden}.student-progress-track>div{height:100%;border-radius:inherit;background:#316be0}.student-progress-lesson-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.student-progress-lesson-footer>span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#64748b}.student-progress-activity{display:grid}.student-progress-activity-row{display:flex;align-items:center;gap:12px;padding:13px 0;text-decoration:none;color:inherit;border-top:1px solid #edf1f6}.student-progress-activity-icon{display:grid;place-items:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:#fff4e8;color:#ad6b17}.student-progress-activity-icon.is-passed{background:#e8f7ef;color:#17844c}.student-progress-activity-description{display:grid;gap:4px;min-width:0;flex:1}.student-progress-activity-description strong{font-size:13px;overflow-wrap:anywhere}.student-progress-activity-description small,.student-progress-activity-right small{font-size:11px;color:#738298}.student-progress-activity-right{display:grid;text-align:right;gap:5px;flex-shrink:0}.student-progress-activity-right strong{font-size:12px;color:#2459bf}.student-progress-empty,.student-progress-message,.student-progress-warning{padding:18px;background:#f5f8fc;border-radius:10px;color:#61718a;font-size:14px}.student-progress-warning{margin-bottom:20px;background:#fff7e8;color:#845a13}.student-progress-message button{margin-left:10px;color:#2459bf;text-decoration:underline}.student-progress-page a:focus-visible,.student-progress-page button:focus-visible{outline:3px solid #92b4ff;outline-offset:3px}@media(max-width:1050px){.student-progress-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.student-progress-heading{flex-direction:column}.student-progress-stats{gap:10px}.student-progress-stat{padding:15px}.student-progress-stat>strong{font-size:25px}.student-progress-panel{padding:16px}.student-progress-lesson-footer{align-items:flex-start;flex-direction:column}.student-progress-activity-right{max-width:90px}}
+
+/* PyLearn learning journal: the page keeps its existing API and submission data. */
+.student-progress-page {
+  --progress-ink: #17243b;
+  --progress-muted: #687a91;
+  --progress-line: #e2e9f2;
+  --progress-blue: #3269db;
+  max-width: 1180px;
+  color: var(--progress-ink);
+  padding: 5px 0 42px;
+}
+.student-progress-heading { align-items: center; margin-bottom: 27px; }
+.student-progress-heading-copy { max-width: 680px; }
+.student-progress-eyebrow { display: inline-flex; align-items: center; gap: 9px; color: #3867bd; font-size: 10px; letter-spacing: .15em; }
+.student-progress-eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: #3473e7; box-shadow: 0 0 0 4px #e6efff; }
+.student-progress-heading h1 { font-size: clamp(29px, 3.1vw, 39px); font-weight: 800; letter-spacing: -1.6px; margin: 10px 0 8px; line-height: 1.14; }
+.student-progress-heading h1 em { font-style: normal; color: #356bd6; }
+.student-progress-heading p { max-width: 580px; font-size: 14px; }
+.student-progress-refresh { flex-shrink: 0; border-radius: 11px; box-shadow: 0 3px 10px rgba(32,62,107,.035); transition: border-color .2s, transform .2s; }
+.student-progress-refresh:not(:disabled):hover { border-color: #9ab6e8; transform: translateY(-1px); }
+.student-progress-overview { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; min-height: 218px; padding: 30px 34px; margin-bottom: 18px; border-radius: 19px; overflow: hidden; background: radial-gradient(circle at 83% 10%, #3559a0 0, transparent 38%), linear-gradient(120deg, #10274d 0%, #173c77 63%, #1b4e99 100%); color: #fff; position: relative; }
+.student-progress-overview:before { content: ''; position: absolute; width: 320px; height: 320px; border: 1px solid rgba(255,255,255,.07); border-radius: 50%; right: -80px; bottom: -240px; pointer-events: none; }
+.student-progress-overview-copy { position: relative; z-index: 1; align-self: center; }
+.student-progress-overview-kicker { color: #a7c7ff; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
+.student-progress-overview h2 { color: #fff; font-size: clamp(21px, 2.5vw, 29px); letter-spacing: -.8px; margin: 11px 0 9px; line-height: 1.22; }
+.student-progress-overview p { color: #c8d8f3; font-size: 13px; line-height: 1.7; max-width: 560px; margin: 0; }
+.student-progress-overview-action { display: inline-flex; align-items: center; gap: 5px; background: #fff; color: #1c4381; padding: 10px 13px; border-radius: 9px; font-size: 12px; font-weight: 800; text-decoration: none; margin-top: 20px; transition: transform .2s, background .2s; }
+.student-progress-overview-action:hover { transform: translateY(-2px); background: #eaf2ff; }
+.student-progress-overview-art { position: relative; min-height: 156px; display: grid; place-items: center; }
+.student-progress-orbit { position: absolute; border: 1px solid rgba(197,218,255,.25); border-radius: 50%; }
+.student-progress-orbit-outer { width: 192px; height: 192px; }
+.student-progress-orbit-inner { width: 138px; height: 138px; border-style: dashed; border-color: rgba(197,218,255,.35); }
+.student-progress-orbit-core { width: 86px; height: 86px; border-radius: 25px; display: grid; place-items: center; background: linear-gradient(140deg, #8cb4ff, #3f76e6); color: #fff; box-shadow: 0 14px 40px rgba(2,18,53,.28); transform: rotate(-8deg); }
+.student-progress-orbit-core svg { transform: rotate(8deg); }
+.student-progress-orbit-label { position: absolute; font-size: 9px; font-weight: 800; letter-spacing: .15em; color: #e6efff; background: #2b5799; border: 1px solid rgba(255,255,255,.18); padding: 6px 9px; border-radius: 7px; }
+.student-progress-orbit-label-top { top: 10px; right: 7px; }
+.student-progress-orbit-label-bottom { bottom: 13px; left: 3px; }
+.student-progress-stats { gap: 14px; margin-bottom: 24px; }
+.student-progress-stat { position: relative; overflow: hidden; border-color: var(--progress-line); border-radius: 15px; padding: 20px 21px; gap: 8px; box-shadow: 0 5px 20px rgba(30,57,99,.025); transition: transform .2s, box-shadow .2s; }
+.student-progress-stat:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(30,57,99,.075); }
+.student-progress-stat:before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--stat-accent, #3269db); }
+.student-progress-stat--blue { --stat-accent: #3269db; --stat-tint: #eaf1ff; }
+.student-progress-stat--amber { --stat-accent: #c88b32; --stat-tint: #fff4e3; }
+.student-progress-stat--violet { --stat-accent: #8663c7; --stat-tint: #f2edfc; }
+.student-progress-stat--teal { --stat-accent: #2b9c8b; --stat-tint: #e7f7f3; }
+.student-progress-stat-icon { width: 42px; height: 42px; background: var(--stat-tint, #eff5ff); color: var(--stat-accent, #3269db); margin-bottom: 3px; }
+.student-progress-stat>span { font-size: 12px; font-weight: 600; }
+.student-progress-stat>strong { font-size: 32px; letter-spacing: -1.2px; }
+.student-progress-panel { border-color: var(--progress-line); border-radius: 17px; padding: 26px; box-shadow: 0 4px 18px rgba(30,57,99,.02); }
+.student-progress-panel-title { margin-bottom: 22px; }
+.student-progress-panel-title h2 { font-size: 19px; letter-spacing: -.4px; }
+.student-progress-panel-title a:hover, .student-progress-lesson-footer a:hover { color: #153f95; text-decoration: underline; }
+.student-progress-lessons { gap: 13px; }
+.student-progress-lesson { border-color: #e4eaf3; border-radius: 13px; padding: 20px; background: linear-gradient(180deg, #fff, #fdfefe); transition: border-color .2s, box-shadow .2s; }
+.student-progress-lesson:hover { border-color: #c6d6ee; box-shadow: 0 7px 21px rgba(40,71,120,.06); }
+.student-progress-lesson-chapter { display: inline-block; font-size: 10px; letter-spacing: .045em; text-transform: uppercase; color: #6880a2; }
+.student-progress-lesson h3 { font-size: 15px; letter-spacing: -.15px; }
+.student-progress-status { font-size: 10px; padding: 7px 11px; }
+.student-progress-track-label { margin-top: 21px; font-size: 12px; }
+.student-progress-track { height: 8px; }
+.student-progress-track>div { background: linear-gradient(90deg, #3b76eb, #5c95f6); transition: width .4s ease; }
+.student-progress-lesson-footer { margin-top: 16px; }
+.student-progress-activity-row { padding: 16px 3px; transition: background .2s; border-radius: 8px; }
+.student-progress-activity-row:hover { background: #f7faff; }
+.student-progress-activity-description strong { font-size: 13px; }
+.student-progress-activity-icon { border-radius: 11px; }
+.student-progress-activity-right strong { font-size: 12px; }
+.student-progress-warning { border: 1px solid #f1dfb8; }
+@media (max-width: 850px) { .student-progress-overview { grid-template-columns: minmax(0,1fr) 150px; padding: 25px; } .student-progress-orbit-outer { width: 148px; height: 148px; } .student-progress-orbit-inner { width: 108px; height: 108px; } .student-progress-orbit-core { width: 72px; height: 72px; } .student-progress-orbit-label-top { right: -7px; } }
+@media (max-width: 600px) { .student-progress-page { padding-top: 0; } .student-progress-heading { align-items: flex-start; gap: 14px; } .student-progress-heading h1 { font-size: 29px; letter-spacing: -1px; } .student-progress-overview { grid-template-columns: 1fr; min-height: 0; padding: 25px 22px; } .student-progress-overview-art { display: none; } .student-progress-overview h2 { font-size: 23px; } .student-progress-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; } .student-progress-stat { padding: 17px 14px; } .student-progress-stat>strong { font-size: 27px; } .student-progress-panel { padding: 18px 15px; } .student-progress-panel-title { align-items: flex-start; } .student-progress-panel-title a { white-space: nowrap; } .student-progress-lesson { padding: 15px; } .student-progress-lesson-heading { align-items: flex-start; } .student-progress-activity-right { max-width: 76px; } }
+@media (prefers-reduced-motion: reduce) { .student-progress-page *, .student-progress-page *:before { transition: none !important; } }
+
+
+/* Compact progress overview */
+.student-progress-compact-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 23px 26px;
+  margin-bottom: 20px;
+  border: 1px solid #e0e7f0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.student-progress-compact-summary span {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  color: #64748b;
+}
+
+.student-progress-compact-summary h2 {
+  margin: 7px 0;
+  font-size: 21px;
+  letter-spacing: -.4px;
+}
+
+.student-progress-compact-summary p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.student-progress-compact-summary a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: #2459bf;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.student-progress-chapters {
+  display: grid;
+  gap: 12px;
+}
+
+.student-progress-chapter-group {
+  border: 1px solid #e0e7f0;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.student-progress-chapter-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.student-progress-chapter-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.student-progress-chapter-toggle:hover {
+  background: #f8faff;
+}
+
+.student-progress-chapter-toggle h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.student-progress-chapter-toggle p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.student-progress-chapter-result {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: #2459bf;
+  font-size: 13px;
+}
+
+.student-progress-chapter-result svg {
+  transition: transform .2s;
+}
+
+.student-progress-chapter-group[open]
+.student-progress-chapter-result svg {
+  transform: rotate(90deg);
+}
+
+.student-progress-chapter-group > .student-progress-lessons {
+  padding: 0 16px 16px;
+}
+
+@media (max-width: 600px) {
+  .student-progress-compact-summary {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px;
+  }
+
+  .student-progress-chapter-toggle {
+    padding: 15px;
+  }
+}
+
+
+/* Compact learning overview */
+.student-progress-overview-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.student-progress-overview-metrics span {
+  padding: 6px 11px;
+  border: 1px solid #e1e7ef;
+  border-radius: 999px;
+  background: #f7f9fc;
+  color: #43536b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Expandable submission history */
+.student-progress-recent-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.student-progress-recent-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.student-progress-recent-toggle h2 {
+  margin: 0;
+}
+
+.student-progress-recent-toggle p {
+  margin: 5px 0 0;
+}
+
+.student-progress-recent-toggle > svg {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.student-progress-recent-details[open] .student-progress-recent-toggle > svg {
+  transform: rotate(90deg);
+}
+
+.student-progress-recent-details[open] .student-progress-activity,
+.student-progress-recent-details[open] .student-progress-empty {
+  margin-top: 18px;
+}
+
+
+/* XP earned in lessons and free practice */
+.student-progress-xp-breakdown {
+  background: #fff;
+  border: 1px solid #e0e7f0;
+  border-radius: 14px;
+  padding: 18px 22px;
+  margin-bottom: 22px;
+}
+
+.student-progress-xp-heading,
+.student-progress-xp-sources {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.student-progress-xp-heading h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.student-progress-xp-heading > strong {
+  font-size: 13px;
+  color: #43536b;
+}
+
+.student-progress-xp-track {
+  display: flex;
+  height: 9px;
+  margin: 16px 0 13px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #edf1f6;
+}
+
+.student-progress-xp-lessons {
+  background: #c88b32;
+}
+
+.student-progress-xp-practice {
+  background: #3269db;
+}
+
+.student-progress-xp-sources {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.student-progress-xp-sources > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #61718a;
+}
+
+.student-progress-xp-sources strong {
+  color: #17233a;
+}
+
+.student-progress-xp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.student-progress-xp-dot--lessons {
+  background: #c88b32;
+}
+
+.student-progress-xp-dot--practice {
+  background: #3269db;
+}
+
+@media (max-width: 600px) {
+  .student-progress-xp-breakdown {
+    padding: 16px;
+  }
+}
+
+
+/* Learning activity */
+.student-progress-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  min-height: 200px;
+}
+
+.student-progress-chart-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.student-progress-chart-day > strong {
+  height: 18px;
+  font-size: 12px;
+  color: #43536b;
+}
+
+.student-progress-chart-column {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: min(100%, 52px);
+  height: 145px;
+  background: #f5f7fb;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.student-progress-chart-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 3px;
+  border-radius: 7px 7px 0 0;
+  overflow: hidden;
+}
+
+.student-progress-chart-lessons {
+  background: #c88b32;
+}
+
+.student-progress-chart-practice {
+  background: #3269db;
+}
+
+.student-progress-chart-day small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.student-progress-chart-legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.student-progress-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #61718a;
+}
+
+.student-progress-learning-insight {
+  margin-top: 22px;
+  padding: 16px 18px;
+  background: #f6f8fc;
+  border-radius: 11px;
+}
+
+.student-progress-learning-insight strong {
+  font-size: 13px;
+  color: #243b60;
+}
+
+.student-progress-learning-insight p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #53657e;
+}
+
+@media (max-width: 600px) {
+  .student-progress-chart {
+    gap: 6px;
+  }
+
+  .student-progress-chart-column {
+    height: 115px;
+  }
+}
