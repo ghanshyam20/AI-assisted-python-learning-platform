@@ -1,6 +1,6 @@
 .lesson-page {
   width: 100%;
-  max-width: 920px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 20px 0 60px;
 }
@@ -8,16 +8,29 @@
 .lesson-page__back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 28px;
-  color: #475569;
-  font-size: 14px;
+  justify-content: center;
+  width: fit-content;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid #2563eb;
+  border-radius: 9px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 .lesson-page__back:hover {
-  color: #2563eb;
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.lesson-page__back:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
 }
 
 .lesson-page__heading {
@@ -128,11 +141,13 @@
 }
 
 /* Headings establish a clear hierarchy within each lesson page. */
-.lesson-page__rich-heading {
+.lesson-page__rich-heading,
+.lesson-page__section-heading {
   margin: 30px 0 16px;
 }
 
-.lesson-page__rich-heading h2 {
+.lesson-page__rich-heading h2,
+.lesson-page__section-heading {
   font-size: 24px;
   line-height: 1.35;
   letter-spacing: -0.025em;
@@ -150,7 +165,8 @@
 
 .lesson-page__rich-heading h2,
 .lesson-page__rich-heading h3,
-.lesson-page__rich-heading h4 {
+.lesson-page__rich-heading h4,
+.lesson-page__section-heading {
   color: #0f172a;
   font-weight: 700;
 }
@@ -676,5 +692,175 @@
   .lesson-page__question-instructions p {
     font-size: 14px;
     line-height: 1.75;
+  }
+}
+
+/* Lesson outline and reading area */
+.lesson-page__workspace {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 30px;
+}
+
+.lesson-page__outline {
+  position: sticky;
+  top: 24px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.lesson-page__outline-heading {
+  display: grid;
+  gap: 9px;
+  padding: 22px 18px;
+  border-bottom: 1px solid #dbeafe;
+  background: #eff6ff;
+}
+
+.lesson-page__outline-heading strong {
+  color: #0f172a;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.lesson-page__outline-heading > span:last-child,
+.lesson-page__outline-footer {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.lesson-page__page-list {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+}
+
+.lesson-page__page-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lesson-page__page-link > span:first-child {
+  color: #64748b;
+  font-weight: 700;
+}
+
+.lesson-page__page-link:hover {
+  background: #f1f5f9;
+}
+
+.lesson-page__page-link.is-active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
+.lesson-page__outline-footer {
+  padding: 16px 18px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.lesson-page__outline-progress {
+  height: 5px;
+  margin-top: 10px;
+  border-radius: 10px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.lesson-page__outline-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #2563eb;
+}
+
+.lesson-page__reader {
+  min-width: 0;
+}
+
+.lesson-page__article {
+  min-height: 380px;
+  padding: 32px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.lesson-page__article > h2 {
+  margin: 14px 0 26px;
+  color: #0f172a;
+  font-size: clamp(23px, 3vw, 30px);
+  letter-spacing: -0.025em;
+}
+
+.lesson-page__page-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.lesson-page__page-actions button,
+.lesson-page__page-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lesson-page__page-actions .lesson-page__next-page {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+}
+
+.lesson-page__page-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#lesson-practice {
+  scroll-margin-top: 24px;
+}
+
+@media (max-width: 850px) {
+  .lesson-page__workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .lesson-page__outline {
+    position: static;
+  }
+
+  .lesson-page__article {
+    min-height: 0;
+    padding: 22px;
   }
 }
