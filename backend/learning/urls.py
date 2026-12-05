@@ -1,6 +1,7 @@
 from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHistoryView
 from .lesson_exercise_views import LessonExercisePoolView, LessonPracticeAgainView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
 from .lesson_ai_views import LessonAIView
+from .lesson_quiz_views import LessonQuizView, LessonQuizAnswerView, LessonQuizHistoryView
 from .exercise_views import GenerateExerciseView, ExerciseHintView
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
@@ -13,6 +14,9 @@ from .management_api import (
 from .views import ChapterListView, LessonDetailView
 
 urlpatterns = [
+    path("lessons/<slug:slug>/quiz/", LessonQuizView.as_view(), name="lesson-quiz"),
+    path("lessons/<slug:slug>/quiz/history/", LessonQuizHistoryView.as_view(), name="lesson-quiz-history"),
+    path("lessons/<slug:slug>/quiz/<int:attempt_id>/questions/<int:number>/answer/", LessonQuizAnswerView.as_view(), name="lesson-quiz-answer"),
     path("lessons/<slug:slug>/exercises/practice-again/", LessonPracticeAgainView.as_view(), name="lesson-practice-again"),
     path(
         "lessons/<slug:slug>/exercises/history/",

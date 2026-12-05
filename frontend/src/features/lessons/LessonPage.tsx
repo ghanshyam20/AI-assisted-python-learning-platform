@@ -593,8 +593,23 @@ export function LessonPage() {
                 </p>
               </div>
 
-              <h3>{generatedExercise.title}</h3>
-              <p>{generatedExercise.instructions}</p>
+              <section className="lesson-page__question-card" aria-label="Current coding challenge">
+                <div className="lesson-page__question-heading">
+                  <span className="lesson-page__question-label">
+                    Coding challenge
+                  </span>
+                  <span className="lesson-page__question-number">
+                    Exercise {generatedExercise.slot} of 6
+                  </span>
+                </div>
+
+                <h3>{generatedExercise.title}</h3>
+
+                <div className="lesson-page__question-instructions">
+                  <strong>What you need to do</strong>
+                  <p>{generatedExercise.instructions}</p>
+                </div>
+              </section>
               <PythonEditor
                 key={`${generatedExercise.id}-${generatedExercise.variant_number}`}
                 initialCode={generatedExercise.saved_code || generatedExercise.starter_code || '# Write your solution here\n'}

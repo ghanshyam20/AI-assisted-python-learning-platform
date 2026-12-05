@@ -592,3 +592,89 @@
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* Keep the generated task separate from the lesson text. */
+.lesson-page__question-card {
+  margin: 20px 0 24px;
+  padding: 24px;
+  border: 1px solid #d6e3f5;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(30, 58, 100, .045);
+}
+
+.lesson-page__question-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.lesson-page__question-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #2456d8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+.lesson-page__question-number {
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #eef2ff;
+  color: #4338ca;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lesson-page__question-card h3 {
+  margin: 0 0 20px;
+  color: #14213b;
+  font-size: clamp(19px, 2.2vw, 24px);
+  font-weight: 750;
+  line-height: 1.45;
+}
+
+.lesson-page__question-instructions {
+  padding: 20px 22px;
+  border-left: 4px solid #4f46e5;
+  border-radius: 0 12px 12px 0;
+  background: #f6f8fe;
+}
+
+.lesson-page__question-instructions > strong {
+  display: block;
+  margin-bottom: 12px;
+  color: #3349a4;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.lesson-page__question-instructions p {
+  margin: 0;
+  color: #27364f;
+  font-size: 15px;
+  line-height: 1.9;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .lesson-page__question-card {
+    padding: 16px;
+  }
+
+  .lesson-page__question-instructions {
+    padding: 16px;
+  }
+
+  .lesson-page__question-instructions p {
+    font-size: 14px;
+    line-height: 1.75;
+  }
+}
