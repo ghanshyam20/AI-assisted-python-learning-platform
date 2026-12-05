@@ -1,5 +1,5 @@
 from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHistoryView
-from .lesson_exercise_views import LessonExercisePoolView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
+from .lesson_exercise_views import LessonExercisePoolView, LessonPracticeAgainView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
 from .lesson_ai_views import LessonAIView
 from .exercise_views import GenerateExerciseView, ExerciseHintView
 from django.urls import include, path
@@ -13,6 +13,7 @@ from .management_api import (
 from .views import ChapterListView, LessonDetailView
 
 urlpatterns = [
+    path("lessons/<slug:slug>/exercises/practice-again/", LessonPracticeAgainView.as_view(), name="lesson-practice-again"),
     path(
         "lessons/<slug:slug>/exercises/history/",
         LessonExerciseHistoryView.as_view(),

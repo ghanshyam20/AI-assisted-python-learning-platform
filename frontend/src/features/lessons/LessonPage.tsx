@@ -79,24 +79,33 @@ export function LessonPage() {
   slugRef.current = slug
 
   useEffect(() => {
-    if (!slug) {
-      setLoading(false)
-      setError('Lesson not found.')
-      return
-    }
     let active = true
-    setLoading(true)
-    setError('')
-    setPageIndex(0)
-    setGeneratedExercise(null)
-    exerciseRef.current = null
-    pendingCode.current = null
-    latestEditorCode.current = null
-    setExerciseHistory(null)
-    setSubmissionResult(null)
-    setRevealedHints([])
-    setShowAttempts(false)
-    setExerciseError('')
+
+    if (!slug) {
+      Promise.resolve().then(() => {
+        if (!active) return
+        setLoading(false)
+        setError('Lesson not found.')
+      })
+      return () => { active = false }
+    }
+
+    Promise.resolve().then(() => {
+      if (!active) return
+      setLoading(true)
+      setError('')
+      setPageIndex(0)
+      setGeneratedExercise(null)
+      exerciseRef.current = null
+      pendingCode.current = null
+      latestEditorCode.current = null
+      setExerciseHistory(null)
+      setSubmissionResult(null)
+      setRevealedHints([])
+      setShowAttempts(false)
+      setExerciseError('')
+    })
+
     Promise.all([learningApi.lesson(slug), learningApi.chapters()])
       .then(([lessonData, chapterData]) => {
         if (!active) return
@@ -116,8 +125,12 @@ export function LessonPage() {
     if (!slug) return
 
     let active = true
-    setHistoryLoading(true)
-    setHistoryError('')
+
+    Promise.resolve().then(() => {
+      if (!active) return
+      setHistoryLoading(true)
+      setHistoryError('')
+    })
 
     async function restoreExercise() {
       try {
@@ -344,6 +357,30 @@ export function LessonPage() {
       )
     } finally {
       setSubmittingAnswer(false)
+    }
+  }
+
+  async function handlePracticeAgain() {
+    if (!slug || loadingNextExercise || !exerciseHistory?.all_completed) return
+    setLoadingNextExercise(true)
+    setExerciseError('')
+    try {
+      await savePendingCode()
+      await lessonExerciseApi.practiceAgain(slug)
+      const history = await lessonExerciseApi.history(slug)
+      setExerciseHistory(history)
+      exerciseRef.current = null
+      pendingCode.current = null
+      latestEditorCode.current = null
+      setGeneratedExercise(null)
+      setSubmissionResult(null)
+      setRevealedHints([])
+      setSaveStatus('')
+      // Do not generate until the learner requests the first question.
+    } catch (error) {
+      setExerciseError(error instanceof Error ? error.message : 'Could not start a new round.')
+    } finally {
+      setLoadingNextExercise(false)
     }
   }
 
@@ -640,8 +677,14 @@ export function LessonPage() {
 
                 {generatedExercise.completed && generatedExercise.slot === 6 && (
                   <p role="status">
-                    All six exercises completed! Your results are saved.
+                    All six exercises completed! Your results and XP are saved.
                   </p>
+                )}
+                {generatedExercise.completed && generatedExercise.slot === 6 && exerciseHistory?.all_completed && (
+                  <button type="button" className="lesson-page__generate-button"
+                    disabled={loadingNextExercise} onClick={() => void handlePracticeAgain()}>
+                    {loadingNextExercise ? 'Starting new round...' : 'Practice again with new questions'}
+                  </button>
                 )}
 
                 {revealedHints.length > 0 && <h3>Your revealed hints</h3>}

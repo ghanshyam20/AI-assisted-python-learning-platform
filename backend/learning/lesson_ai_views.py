@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from .ai_quota import AIQuotaExceeded, finish_ai_request, reserve_ai_request
 from .lesson_ai import ACTIONS, LessonAIError, generate_lesson_assistance
-from .models import Exercise, Lesson, LessonPage
+from .models import Exercise, Lesson, LessonPage, LessonTutorMessage
 
 
 class LessonAIRequestSerializer(serializers.Serializer):
@@ -26,6 +26,16 @@ class LessonAIRequestSerializer(serializers.Serializer):
 class LessonAIView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def get(self, request, slug):
+        lesson = Lesson.objects.filter(slug=slug, published=True, chapter__published=True).first()
+        if lesson is None:
+            return Response({"detail": "Lesson not found."}, status=status.HTTP_404_NOT_FOUND)
+        messages = LessonTutorMessage.objects.filter(student=request.user, lesson=lesson).order_by("-id")[:60]
+        return Response({"messages": [
+            {"id": item.id, "role": item.role, "content": item.content}
+            for item in reversed(list(messages))
+        ]})
+
     def post(self, request, slug):
         serializer = LessonAIRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -41,7 +51,13 @@ class LessonAIView(APIView):
         elif "exercise_id" not in data and lesson.pages.filter(published=True).exists():
             return Response({"detail": "Select a published lesson page."}, status=status.HTTP_400_BAD_REQUEST)
 
-        context = "\n".join([lesson.introduction, lesson.explanation, lesson.example_code])
+        context = "\n".join([
+            f"Chapter: {lesson.chapter.title}",
+            f"Lesson: {lesson.title}",
+            lesson.introduction or "",
+            lesson.explanation or "",
+            lesson.example_code or "",
+        ])
         if page:
             blocks = page.blocks.order_by("position", "id")
             context += "\n" + "\n".join(f"{block.block_type}: {block.content}" for block in blocks)
@@ -59,12 +75,18 @@ class LessonAIView(APIView):
                 )
 
             context += (
-                "\\nCurrent coding exercise: " + exercise.title
-                + "\\nTask: " + exercise.instructions
-                + "\\nHelp the student understand the task and debug their code."
-                + "\\nDo not give a complete working solution unless the"
-                + " student explicitly requests one."
+                "\nCurrent coding exercise: " + exercise.title
+                + "\nTask: " + exercise.instructions
+                + "\nHelp with this exact exercise, not a generic Python topic."
+                + "\nDo not reveal the full solution unless explicitly requested."
             )
+
+        history = []
+        if data["action"] == "tutor":
+            messages = LessonTutorMessage.objects.filter(
+                student=request.user, lesson=lesson
+            ).order_by("-id")[:12]
+            history = [{"role": msg.role, "content": msg.content[:2500]} for msg in reversed(list(messages))]
 
         try:
             usage = reserve_ai_request(request.user)
@@ -75,6 +97,7 @@ class LessonAIView(APIView):
                 action=data["action"], lesson_title=lesson.title,
                 page_title=page.title if page else lesson.title,
                 context=context, question=data.get("question", ""), code=data.get("code", ""),
+                history=history,
             )
         except LessonAIError as exc:
             finish_ai_request(usage, succeeded=False)
@@ -82,5 +105,10 @@ class LessonAIView(APIView):
         except Exception:
             finish_ai_request(usage, succeeded=False)
             raise
+        if data["action"] == "tutor":
+            LessonTutorMessage.objects.bulk_create([
+                LessonTutorMessage(student=request.user, lesson=lesson, role="user", content=data["question"].strip()),
+                LessonTutorMessage(student=request.user, lesson=lesson, role="assistant", content=answer),
+            ])
         finish_ai_request(usage, succeeded=True)
         return Response({"action": data["action"], "answer": answer})

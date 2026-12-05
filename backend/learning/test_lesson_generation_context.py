@@ -44,3 +44,22 @@ class LessonGenerationContextTests(SimpleTestCase):
         self.assertIn("Use try and except to handle ValueError", prompt)
         self.assertIn("Every exercise must directly practice", prompt)
         self.assertIn("Do not replace the lesson topic", prompt)
+
+    @patch("learning.models.LessonPage.objects.filter")
+    @patch("learning.exercise_generator.OpenAI")
+    def test_titles_are_enough_without_lesson_body(self, mock_openai, mock_pages):
+        mock_pages.return_value.prefetch_related.return_value.order_by.return_value = []
+        lesson = SimpleNamespace(
+            chapter=SimpleNamespace(title="Data Structures"), title="Searching lists",
+            introduction="", explanation="", example_code="",
+        )
+        response = MagicMock()
+        response.choices[0].message.content = '{"exercises": []}'
+        mock_openai.return_value.chat.completions.create.return_value = response
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}):
+            with self.assertRaises(ExerciseGenerationError):
+                generate_lesson_exercises(lesson, 6, count=1)
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+        self.assertIn("Searching lists", prompt)
+        self.assertIn("independent multi-step", prompt)
+        self.assertIn("even when the material is empty", prompt)

@@ -94,11 +94,13 @@ export type LessonExerciseAttempt = {
   feedback: string
   xp_awarded: number
   submitted_at: string
+  round: number
 }
 
 export type LessonExerciseHistory = {
   current_slot: number
   all_completed: boolean
+  current_round: number
   total_xp: number
   slots: Array<{
     slot: number
@@ -129,6 +131,8 @@ async function getLessonExerciseHistory(
 export const lessonExerciseApi = {
   // Restore the student's current slot and previous submissions.
   history: getLessonExerciseHistory,
+  practiceAgain: (slug: string): Promise<{ round: number; current_slot: number }> =>
+    postLessonExercise(`lessons/${encodeURIComponent(slug)}/exercises/practice-again/`, {}),
 
   load: (slug: string, slot: number): Promise<LessonExercise> =>
     postLessonExercise<LessonExercise>(
