@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
 import { LessonContent } from './LessonContent'
 import { LessonTipCard } from './LessonTipCard'
 import { LessonNavigation } from './LessonNavigation'
@@ -14,7 +14,12 @@ import SafeRichText from './SafeRichText'
 function ContentBlock({ block }: { block: PageBlock }) {
   const rich = <SafeRichText value={block.content} />
   switch (block.block_type) {
-    case 'heading': return <div className="lesson-page__rich-heading">{rich}</div>
+    case 'heading': {
+      const hasHeading = /<h[2-4]\\b/i.test(block.content)
+      return hasHeading
+        ? <div className="lesson-page__rich-heading">{rich}</div>
+        : <h2 className="lesson-page__section-heading">{rich}</h2>
+    }
     case 'paragraph': return <div className="lesson-page__rich-text">{rich}</div>
     case 'bullets':
     case 'numbered': {
@@ -53,7 +58,21 @@ export function LessonPage() {
   const navigate = useNavigate()
   const [lesson, setLesson] = useState<Lesson | null>(null)
   const [chapters, setChapters] = useState<Chapter[]>([])
-  const [pageIndex, setPageIndex] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedPage = Number(searchParams.get('page') || '1')
+  const pageIndex = Number.isInteger(requestedPage) && requestedPage > 0
+    ? requestedPage - 1
+    : 0
+
+  function setPageIndex(index: number | ((current: number) => number)) {
+    const nextIndex = typeof index === 'function' ? index(pageIndex) : index
+    setSearchParams((current) => {
+      const updated = new URLSearchParams(current)
+      if (nextIndex === 0) updated.delete('page')
+      else updated.set('page', String(nextIndex + 1))
+      return updated
+    })
+  }
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [generatedExercise, setGeneratedExercise] = useState<LessonExercise | null>(null)
@@ -94,7 +113,7 @@ export function LessonPage() {
       if (!active) return
       setLoading(true)
       setError('')
-      setPageIndex(0)
+
       setGeneratedExercise(null)
       exerciseRef.current = null
       pendingCode.current = null
@@ -479,7 +498,7 @@ export function LessonPage() {
 
   return (
     <div className="lesson-page">
-      <Link to="/lessons" className="lesson-page__back"><ArrowLeft size={16} /> All lessons</Link>
+      <Link to="/lessons" className="lesson-page__back">All lessons</Link>
       <div className="lesson-page__heading">
         <span className="lesson-page__eyebrow">
           {chapterIndex >= 0 ? `CHAPTER ${String(chapterIndex + 1).padStart(2, '0')}` : lesson.chapter_title}
@@ -491,32 +510,97 @@ export function LessonPage() {
       </div>
 
       {hasPages ? (
-        <section aria-label="Lesson reading content" style={{ marginBottom: 28 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20 }}>
-            {pages.map((page, index) => (
-              <button key={page.id} type="button" onClick={() => setPageIndex(index)} aria-current={index === pageIndex ? 'step' : undefined}
-                style={{ padding: '9px 14px', borderRadius: 10, border: '1px solid #cbd5e1', cursor: 'pointer', background: index === pageIndex ? '#1d4ed8' : '#fff', color: index === pageIndex ? '#fff' : '#1e293b' }}>
-                {index + 1}. {page.title || `Page ${index + 1}`}
+        <div className="lesson-page__workspace">
+          <aside className="lesson-page__outline">
+            <div className="lesson-page__outline-heading">
+              <span className="lesson-page__eyebrow">LESSON CONTENT</span>
+              <strong>{lesson.title}</strong>
+              <span>{pages.length} pages</span>
+            </div>
+
+            <nav aria-label="Lesson pages" className="lesson-page__page-list">
+              {pages.map((page, index) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  className={`lesson-page__page-link ${index === pageIndex ? 'is-active' : ''}`}
+                  aria-current={index === pageIndex ? 'step' : undefined}
+                  onClick={() => setPageIndex(index)}
+                >
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <span>{page.title || `Page ${index + 1}`}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="lesson-page__outline-footer">
+              <span>Page {pageIndex + 1} of {pages.length}</span>
+              <div className="lesson-page__outline-progress">
+                <span style={{ width: `${((pageIndex + 1) / pages.length) * 100}%` }} />
+              </div>
+            </div>
+          </aside>
+
+          <section aria-label="Lesson reading content" className="lesson-page__reader">
+            {activePage && (
+              <article key={activePage.id} className="lesson-page__article">
+                <span className="lesson-page__eyebrow">
+                  PAGE {pageIndex + 1} OF {pages.length}
+                </span>
+                <h2>{activePage.title}</h2>
+
+                {[...activePage.blocks]
+                  .sort((a, b) => a.position - b.position)
+                  .map((block) => <ContentBlock key={block.id} block={block} />)}
+
+                {activePage.blocks.length === 0 && (
+                  <p>This page has no published content yet.</p>
+                )}
+              </article>
+            )}
+
+            <nav className="lesson-page__page-actions" aria-label="Page navigation">
+              <button
+                type="button"
+                disabled={pageIndex === 0}
+                onClick={() => setPageIndex((index) => Math.max(0, index - 1))}
+              >
+                <ChevronLeft size={17} /> Previous page
               </button>
-            ))}
-          </div>
-          {activePage && (
-            <article key={activePage.id} style={{ padding: 24, border: '1px solid #e2e8f0', borderRadius: 16, background: '#fff' }}>
-              <p className="lesson-page__eyebrow">PAGE {pageIndex + 1} OF {pages.length}</p>
-              <h2>{activePage.title}</h2>
-              {[...activePage.blocks].sort((a, b) => a.position - b.position).map((block) => <ContentBlock key={block.id} block={block} />)}
-              {activePage.blocks.length === 0 && <p>This page has no published content yet.</p>}
-            </article>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginTop: 16 }}>
-            <button type="button" disabled={pageIndex === 0} onClick={() => setPageIndex((index) => Math.max(0, index - 1))}><ChevronLeft size={16} /> Previous page</button>
-            <button type="button" disabled={pageIndex === pages.length - 1} onClick={() => setPageIndex((index) => Math.min(pages.length - 1, index + 1))}>Next page <ChevronRight size={16} /></button>
-          </div>
-        </section>
+
+              {pageIndex < pages.length - 1 ? (
+                <button
+                  type="button"
+                  className="lesson-page__next-page"
+                  onClick={() => setPageIndex((index) => index + 1)}
+                >
+                  Next page <ChevronRight size={17} />
+                </button>
+              ) : (
+                <a className="lesson-page__next-page" href="#lesson-practice">
+                  Coding practice <ArrowRight size={17} />
+                </a>
+              )}
+            </nav>
+          </section>
+        </div>
       ) : (
         <>
-          <LessonContent title={lesson.title} introduction={lesson.introduction} objectives={lesson.objectives} explanation={lesson.explanation} exampleCode={lesson.example_code} exampleExplanation={lesson.example_explanation} />
-          {lesson.tip && <LessonTipCard title={lesson.tip_title || 'Python tip'} tip={lesson.tip} example={lesson.tip_example} />}
+          <LessonContent
+            title={lesson.title}
+            introduction={lesson.introduction}
+            objectives={lesson.objectives}
+            explanation={lesson.explanation}
+            exampleCode={lesson.example_code}
+            exampleExplanation={lesson.example_explanation}
+          />
+          {lesson.tip && (
+            <LessonTipCard
+              title={lesson.tip_title || 'Python tip'}
+              tip={lesson.tip}
+              example={lesson.tip_example}
+            />
+          )}
         </>
       )}
 
@@ -530,7 +614,7 @@ export function LessonPage() {
       )}
       {showPractice && (<>
       {(
-        <section aria-label="Lesson coding exercise" style={{ marginTop: 28 }}>
+        <section id="lesson-practice" aria-label="Lesson coding exercise" style={{ marginTop: 28 }}>
           <div className="lesson-page__challenge">
             <span className="lesson-page__eyebrow">AI-ASSISTED PRACTICE</span>
             <h2>Apply what you learned</h2>
