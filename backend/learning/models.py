@@ -284,3 +284,32 @@ class LessonTutorMessage(models.Model):
     class Meta:
         ordering = ["id"]
         indexes = [models.Index(fields=["student", "lesson", "id"], name="tutor_student_lesson_idx")]
+
+
+class LessonQuizAttempt(models.Model):
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+    )
+    lesson = models.ForeignKey(
+        Lesson,
+        on_delete=models.CASCADE,
+        related_name="quiz_attempts",
+    )
+    questions = models.JSONField(default=list)
+    answers = models.JSONField(default=dict)
+    score = models.PositiveSmallIntegerField(default=0)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["student", "lesson", "-created_at"],
+                name="quiz_student_lesson_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.student_id} - {self.lesson.title} - {self.score}/10"

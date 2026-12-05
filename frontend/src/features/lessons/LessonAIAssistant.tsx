@@ -1,7 +1,8 @@
 import { useEffect, useState, useRef} from 'react'
-import { Brain, Bug, Code2, Lightbulb, MessageCircle, Sparkles, Terminal, LoaderCircle } from 'lucide-react'
+import { Brain, Bug, Code2, Lightbulb, MessageCircle, Sparkles, Terminal, LoaderCircle, BookOpen, Globe2, FlaskConical } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { LessonQuiz } from './LessonQuiz'
 import './LessonAIAssistant.css'
 
 type ChatMessage = { id?: number; role: 'user' | 'assistant'; content: string }
@@ -15,6 +16,65 @@ const actions: { id: Action; title: string; description: string; icon: typeof Sp
   { id: 'explain_code', title: 'Explain my code', description: 'Understand every line', icon: Terminal },
   { id: 'debug', title: 'Debug with AI', description: 'Find and fix mistakes', icon: Bug },
 ]
+
+const explanationSections = [
+  { title: 'What your code does', icon: BookOpen, style: 'overview' },
+  { title: 'How your code works', icon: Code2, style: 'steps' },
+  { title: 'Real-life connection', icon: Globe2, style: 'real-life' },
+  { title: 'Expected behavior and edge cases', icon: FlaskConical, style: 'behavior' },
+  { title: 'What you learned', icon: Lightbulb, style: 'takeaway' },
+]
+
+function splitCodeExplanation(answer: string) {
+  const sections: { title: string; content: string; style: string; icon: typeof Code2 }[] = []
+  const lines = answer.split(/\r?\n/)
+  let current: (typeof sections)[number] | null = null
+  let content: string[] = []
+  let codeFence = false
+
+  const saveSection = () => {
+    if (current) {
+      sections.push({ ...current, content: content.join('\n').trim() })
+    }
+    content = []
+  }
+
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      codeFence = !codeFence
+      if (current) content.push(line)
+      continue
+    }
+
+    if (!codeFence) {
+      const heading = line.trim()
+        .replace(/^#{1,6}\s*/, '')
+        .replace(/^\*\*(.*?)\*\*:?$/, '$1')
+        .replace(/^[0-9]+[.)]\s*/, '')
+        .replace(/:$/, '')
+        .trim()
+        .toLowerCase()
+
+      const definition = explanationSections.find(
+        section => section.title.toLowerCase() === heading
+      )
+
+      if (definition) {
+        saveSection()
+        current = { ...definition, content: '' }
+        continue
+      }
+    }
+
+    if (current) content.push(line)
+  }
+
+  saveSection()
+
+  if (sections.length === 0) return null
+
+  return sections
+}
 
 function csrfToken() {
   const cookie = document.cookie.split('; ').find(item => item.startsWith('csrftoken='))
@@ -114,13 +174,20 @@ export function LessonAIAssistant({
     <div className="pylearn-ai__grid">{actions.map(item => {
       const Icon = item.icon
       return <button key={item.id} type="button" className={`pylearn-ai__action ${action === item.id ? 'is-active' : ''}`} onClick={() => { setAction(item.id); setAnswer(''); setError('') }} aria-pressed={action === item.id}>
-        <Icon size={19}/><span><strong>{item.title}</strong><small>{item.description}</small></span>
+        <span className="pylearn-ai__action-icon"><Icon size={20} strokeWidth={2}/></span>
+        <span className="pylearn-ai__action-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
+        <span className="pylearn-ai__action-arrow" aria-hidden="true">›</span>
       </button>
     })}</div>
     {exerciseId && exerciseInstructions && (
-      <p className="pylearn-ai__exercise-context">
-        <strong>Current question:</strong> {exerciseInstructions}
-      </p>
+      <section className="pylearn-ai__exercise-context" aria-label="Current exercise question">
+        <div className="pylearn-ai__context-heading">
+          <Code2 size={17} />
+          <strong>Current coding question</strong>
+        </div>
+        {exerciseTitle && <h3>{exerciseTitle}</h3>}
+        <p>{exerciseInstructions}</p>
+      </section>
     )}
     {action === 'tutor' && <div className="pylearn-ai__tutor-compose">
       <label className="pylearn-ai__field" htmlFor="pylearn-tutor-question">Your question</label>
@@ -187,21 +254,72 @@ export function LessonAIAssistant({
         ) : <p>{message.content}</p>}
       </div>)}
     </div>}
-    <button type="button" className="pylearn-ai__run" disabled={loading} onClick={() => void run(action)}>{loading ? <LoaderCircle size={16} className="pylearn-ai__spin"/> : <Sparkles size={16}/>} {loading ? 'Thinking...' : `Run ${actions.find(item => item.id === action)?.title}`}</button>
+    {action === 'quiz' && <LessonQuiz key={slug} slug={slug} />}
+    {action !== 'quiz' && <button type="button" className="pylearn-ai__run" disabled={loading} onClick={() => void run(action)}>{loading ? <LoaderCircle size={16} className="pylearn-ai__spin"/> : <Sparkles size={16}/>} {loading ? 'Thinking...' : `Run ${actions.find(item => item.id === action)?.title}`}</button>}
     {error && <p className="pylearn-ai__error" role="alert">{error}</p>}
     {action !== 'tutor' && answer && <div className="pylearn-ai__answer" role="status">
       <div className="pylearn-ai__answer-heading"><Sparkles size={17} /><strong>{actions.find(item => item.id === action)?.title}</strong><span>AI tutor</span></div>
-      <div className="pylearn-ai__answer-content">{answer.split(/(```(?:python)?\s*\n[\s\S]*?```)/gi).map((part, index) => {
-        if (part.startsWith('```')) {
-          const code = part.replace(/^```(?:python)?\s*\n/i, '').replace(/```$/, '').trimEnd()
-          return <div className="pylearn-ai__code-block" key={index}><div className="pylearn-ai__code-label"><Terminal size={14} /> Python <button type="button" onClick={() => void navigator.clipboard.writeText(code)}>Copy</button></div><pre><code>{code}</code></pre></div>
-        }
-        return part.split(/\n\s*\n/).filter(Boolean).map((paragraph, paragraphIndex) => {
-          const value = paragraph.trim()
-          if (/^#{1,3}\s/.test(value)) return <h3 key={`${index}-${paragraphIndex}`}>{value.replace(/^#{1,3}\s*/, '')}</h3>
-          return <p key={`${index}-${paragraphIndex}`}>{value}</p>
-        })
-      })}</div>
+      <div className="pylearn-ai__answer-content pylearn-ai__chat-markdown">
+        {action === 'explain_code' && splitCodeExplanation(answer) ? (
+          <div className="pylearn-ai__explanation-grid">
+            {splitCodeExplanation(answer)?.map((section, index) => {
+              const Icon = section.icon
+              return (
+                <section
+                  key={section.style}
+                  className={`pylearn-ai__explanation-card pylearn-ai__explanation-card--${section.style}`}
+                >
+                  <div className="pylearn-ai__explanation-heading">
+                    <span className="pylearn-ai__explanation-icon">
+                      <Icon size={20} />
+                    </span>
+                    <div>
+                      <small>SECTION {String(index + 1).padStart(2, '0')}</small>
+                      <h3>{section.title}</h3>
+                    </div>
+                  </div>
+                  <div className="pylearn-ai__explanation-body">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {section.content}
+                    </ReactMarkdown>
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+        ) : (
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              code({ className, children, ...props }) {
+                const value = String(children).replace(/\\n$/, '')
+                const isBlock = Boolean(className?.includes('language-') || value.includes('\\n'))
+
+                if (!isBlock) return <code {...props}>{children}</code>
+
+                const language = className?.replace('language-', '') || 'Code'
+
+                return (
+                  <div className="pylearn-ai__chat-code">
+                    <div className="pylearn-ai__chat-code-heading">
+                      <span><Code2 size={15} /> {language}</span>
+                      <button
+                        type="button"
+                        onClick={() => void navigator.clipboard.writeText(value)}
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <pre><code>{value}</code></pre>
+                  </div>
+                )
+              },
+            }}
+          >
+            {answer}
+          </ReactMarkdown>
+        )}
+      </div>
       <div className="pylearn-ai__answer-footer"><Lightbulb size={14}/><span>AI can make mistakes. Run and verify code before relying on it.</span></div>
     </div>}
   </section>
