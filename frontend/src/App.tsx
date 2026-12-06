@@ -20,6 +20,7 @@ import {
 import { LandingPage } from './features/landing/LandingPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { ForgotPasswordPage, ResetPasswordPage } from './features/auth/PasswordResetPages'
 import { AdminLoginPage } from './features/auth/AdminLoginPage'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import { authApi } from './lib/api'
@@ -104,6 +105,8 @@ function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/admin-login" element={<AdminLoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

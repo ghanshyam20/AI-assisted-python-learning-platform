@@ -65,17 +65,39 @@ export function StudentAccountPage() {
     setNotice(null)
   }
 
-  async function runAction(action: () => Promise<unknown>, onSuccess?: () => void) {
+  async function runAction(
+    action: () => Promise<unknown>,
+    onSuccess?: () => void,
+    successMessage = 'Your changes were saved successfully.',
+  ) {
     if (busy) return
+
     setBusy(true)
     setNotice(null)
+
     try {
-      await action()
+      const result = await action()
       onSuccess?.()
-      setNotice({ kind: 'success', text: 'Your request was accepted by the server.' })
+
+      const message =
+        result &&
+        typeof result === 'object' &&
+        'detail' in result &&
+        typeof result.detail === 'string'
+          ? result.detail
+          : successMessage
+
+      setNotice({ kind: 'success', text: message })
     } catch (error) {
-      setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong. Please try again.' })
-    } finally { setBusy(false) }
+      setNotice({
+        kind: 'error',
+        text: error instanceof Error
+          ? error.message
+          : 'Something went wrong. Please try again.',
+      })
+    } finally {
+      setBusy(false)
+    }
   }
 
   function updateName(event: FormEvent) {

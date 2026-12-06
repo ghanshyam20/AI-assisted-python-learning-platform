@@ -103,6 +103,18 @@ async function post<T>(endpoint: string, data?: unknown): Promise<T> {
 }
 
 export const authApi = {
+  requestPasswordReset: (email: string) =>
+    post<{ detail: string }>('/password-reset/', { email }),
+
+  confirmPasswordReset: (data: {
+    uid: string
+    token: string
+    password: string
+    confirm_password: string
+  }) =>
+    post<{ detail: string }>('/password-reset/confirm/', data),
+
+
   register: (data: RegisterData) =>
     post<Student>('/register/', data),
 
