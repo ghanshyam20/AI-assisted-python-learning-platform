@@ -11,7 +11,7 @@ class ResendEmailBackend(BaseEmailBackend):
         if not email_messages:
             return 0
 
-        api_key = getattr(settings, "RESEND_API_KEY", "")
+        api_key = getattr(settings, "RESEND_API_KEY", "").strip()
         if not api_key:
             raise RuntimeError("RESEND_API_KEY is not configured.")
 
