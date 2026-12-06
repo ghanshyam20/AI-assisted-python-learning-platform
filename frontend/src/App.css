@@ -1073,6 +1073,29 @@
   font: inherit;
 }
 
+.workspace-code-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  line-height: inherit;
+  tab-size: 4;
+}
+
+.workspace-code-input:focus-visible {
+  outline: 1px solid #60a5fa;
+  outline-offset: 4px;
+}
+
+.workspace-line-numbers {
+  white-space: pre;
+}
+
 .workspace-actions {
   justify-content: flex-end;
   padding: 14px 18px;
@@ -1309,4 +1332,67 @@
   height: 12px;
   margin: 16px 0;
   accent-color: #2563eb;
+}
+
+/* Interactive landing demo controls */
+.workspace-actions button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.workspace-actions button:hover {
+  filter: brightness(1.15);
+}
+
+.workspace-actions button:focus-visible,
+.workspace-hint-button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.workspace-hint-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Guided landing-page demo */
+.workspace-code--demo {
+  min-height: 122px;
+  align-items: flex-start;
+}
+
+.workspace-code--demo pre {
+  white-space: pre;
+}
+
+.workspace-actions button {
+  background: transparent;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.workspace-actions .workspace-submit {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: white;
+}
+
+.workspace-actions button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #263a59;
+}
+
+.workspace-actions .workspace-submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.workspace-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }

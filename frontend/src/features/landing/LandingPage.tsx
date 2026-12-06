@@ -125,15 +125,63 @@ function PublicHeader() {
   )
 }
 
+const DEMO_NAMES = ['Alex', 'Maya', 'Ghan']
+
 function CodePreview() {
+  const [nameIndex, setNameIndex] = useState(0)
+  const [running, setRunning] = useState(false)
+  const [hasRun, setHasRun] = useState(false)
+  const [typing, setTyping] = useState(true)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const name = DEMO_NAMES[nameIndex]
+
+  useEffect(() => {
+    const typingTimer = setTimeout(() => setTyping(false), 1500)
+
+    return () => {
+      clearTimeout(typingTimer)
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [])
+
+  function runDemo() {
+    if (running) return
+
+    setRunning(true)
+    setHasRun(false)
+
+    timerRef.current = setTimeout(() => {
+      setRunning(false)
+      setHasRun(true)
+      timerRef.current = null
+    }, 650)
+  }
+
+  function changeName() {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+    setNameIndex((current) => (current + 1) % DEMO_NAMES.length)
+    setRunning(false)
+    setHasRun(false)
+  }
+
+  function resetDemo() {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    timerRef.current = null
+    setNameIndex(0)
+    setRunning(false)
+    setHasRun(false)
+  }
+
   return (
-    <div className="workspace-preview" aria-label="Illustrative Python coding workspace">
+    <div className="workspace-preview" aria-label="Interactive Python learning preview">
       <div className="workspace-topbar">
         <div className="workspace-file">
           <Code2 size={16} />
           <span>practice / greeting.py</span>
         </div>
-        <span className="workspace-demo-label">DEMO PREVIEW</span>
+        <span className="workspace-demo-label">LIVE PREVIEW</span>
       </div>
 
       <div className="workspace-task">
@@ -142,7 +190,7 @@ function CodePreview() {
           <span className="workspace-difficulty">Beginner</span>
         </div>
         <h3>Write your first function</h3>
-        <p>Create a function that returns a greeting using the given name.</p>
+        <p>See how a Python function greets different people.</p>
       </div>
 
       <div className="workspace-editor">
@@ -150,31 +198,74 @@ function CodePreview() {
           <span><Code2 size={14} /> greeting.py</span>
           <span>Python 3</span>
         </div>
-        <div className="workspace-code">
-          <span className="workspace-line-numbers" aria-hidden="true">1<br />2<br />3<br />4<br />5</span>
-          <pre><code>{`def greet(name):
+        <div className="workspace-code workspace-code--demo">
+          <span className="workspace-line-numbers" aria-hidden="true">
+            {[1, 2, 3, 4].map((number) => (
+              <span key={number}>{number}<br /></span>
+            ))}
+          </span>
+          <pre className={typing ? 'workspace-code-typing' : ''}>
+            <code>{`def greet(name):
     return f"Hello, {name}"
 
-print(greet("Alex"))`}</code></pre>
+print(greet("${name}"))`}</code>
+            <span className="workspace-typing-cursor" aria-hidden="true" />
+          </pre>
         </div>
       </div>
 
-      <div className="workspace-actions" aria-label="Illustrative editor controls">
-        <span className="workspace-run">Run code</span>
-        <span className="workspace-submit">Submit solution</span>
+      <div className="workspace-actions" aria-label="Preview controls">
+        <button
+          type="button"
+          className="workspace-run"
+          onClick={resetDemo}
+          disabled={running}
+        >
+          Reset
+        </button>
+        <button
+          type="button"
+          className="workspace-run"
+          onClick={changeName}
+          disabled={running}
+        >
+          Try another name
+        </button>
+        <button
+          type="button"
+          className="workspace-submit"
+          onClick={runDemo}
+          disabled={running}
+        >
+          {running ? '● Running...' : 'Run demo'}
+        </button>
       </div>
 
-      <div className="workspace-feedback">
+      <div
+        key={`${name}-${running}-${hasRun}`}
+        className={`workspace-feedback ${hasRun ? 'workspace-feedback--revealed' : ''}`}
+        aria-live="polite"
+      >
         <div className="workspace-feedback-heading">
           <CheckCircle2 size={16} />
-          <strong>Sample result · 2 tests passed</strong>
+          <strong>
+            {running ? 'Running example...' : hasRun ? 'Example complete' : 'Ready to try'}
+          </strong>
         </div>
-        <code>Output: Hello, Alex</code>
+        <code>
+          {running
+            ? 'Preparing output...'
+            : hasRun
+              ? `Output: Hello, ${name}`
+              : 'Choose Run demo to see the greeting.'}
+        </code>
       </div>
 
       <div className="workspace-hint">
         <Lightbulb size={16} />
-        <span>AI hints help you move forward without revealing the full answer.</span>
+        <span>
+          This is a guided preview. Sign up to write and test your own Python code.
+        </span>
       </div>
     </div>
   )
