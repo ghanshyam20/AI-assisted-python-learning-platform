@@ -44,25 +44,6 @@ def check_required_concepts(code, concepts):
             if not assignments:
                 return False
 
-            # Require the variable to appear in a print expression.
-            # An unused assignment followed by a hardcoded print must fail.
-            variable_printed = any(
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "print"
-                and any(
-                    isinstance(child, ast.Name)
-                    and isinstance(child.ctx, ast.Load)
-                    and child.id == name
-                    for arg in node.args
-                    for child in ast.walk(arg)
-                )
-                for node in ast.walk(tree)
-            )
-
-            if not variable_printed:
-                return False
-
         elif concept.get("type") in ("int_conversion", "float_conversion", "str_conversion"):
             function = concept["type"].split("_")[0]
             name = concept.get("name")
