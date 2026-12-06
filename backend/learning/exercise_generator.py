@@ -11,7 +11,7 @@ class ExerciseGenerationError(Exception):
 
 
 def generate_exercise(topic, difficulty):
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
 
     if not api_key:
         raise ExerciseGenerationError("OpenAI API key is missing.")
