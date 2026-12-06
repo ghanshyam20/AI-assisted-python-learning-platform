@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react'
 import { learningApi, type Chapter } from './learningApi'
+import { allowsConvenienceStorage } from '../cookies/consentStorage'
 import './LessonsCatalog.css'
 
 const LAST_LESSON_KEY = 'pylearn:last-opened-lesson'
@@ -21,7 +22,14 @@ export function LessonsCatalog() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [lastLessonSlug, setLastLessonSlug] = useState(
-    () => localStorage.getItem(LAST_LESSON_KEY) ?? '',
+    () => {
+      if (!allowsConvenienceStorage()) return ''
+      try {
+        return localStorage.getItem(LAST_LESSON_KEY) ?? ''
+      } catch {
+        return ''
+      }
+    },
   )
 
   useEffect(() => {
@@ -71,7 +79,13 @@ export function LessonsCatalog() {
   }, [chapters, search])
 
   function rememberLesson(slug: string) {
-    localStorage.setItem(LAST_LESSON_KEY, slug)
+    if (allowsConvenienceStorage()) {
+      try {
+        localStorage.setItem(LAST_LESSON_KEY, slug)
+      } catch {
+        // Continue navigation if browser storage is unavailable.
+      }
+    }
     setLastLessonSlug(slug)
   }
 

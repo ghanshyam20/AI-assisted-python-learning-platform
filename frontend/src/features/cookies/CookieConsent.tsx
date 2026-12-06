@@ -2,10 +2,14 @@ import { useState } from 'react'
 import { Cookie, ShieldCheck, X } from 'lucide-react'
 import './cookieConsent.css'
 
-type Choice = 'accepted' | 'rejected'
-type View = 'banner' | 'preferences' | 'policy'
+import {
+  readConsent,
+  saveConsent,
+  type ConsentChoice,
+} from './consentStorage'
 
-const STORAGE_KEY = 'pylearn-cookie-choice'
+type Choice = ConsentChoice
+type View = 'banner' | 'preferences' | 'policy'
 
 const references = [
   {
@@ -19,12 +23,7 @@ const references = [
 ]
 
 function readChoice(): Choice | null {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY)
-    return value === 'accepted' || value === 'rejected' ? value : null
-  } catch {
-    return null
-  }
+  return readConsent()?.choice ?? null
 }
 
 export function CookieConsent() {
@@ -33,11 +32,7 @@ export function CookieConsent() {
   const [open, setOpen] = useState(() => readChoice() === null)
 
   function saveChoice(value: Choice) {
-    try {
-      localStorage.setItem(STORAGE_KEY, value)
-    } catch {
-      // The choice remains active until the page is reloaded.
-    }
+    saveConsent(value)
     setChoice(value)
     setOpen(false)
     setView('banner')

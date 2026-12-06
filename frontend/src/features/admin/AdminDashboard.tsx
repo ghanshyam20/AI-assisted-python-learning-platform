@@ -5,6 +5,7 @@ import ChapterManager from "./ChapterManager";
 import LessonManager from "./LessonManager";
 import LessonPageManager from "./LessonPageManager";
 import { adminApi, type Chapter, type Lesson } from "./adminApi";
+import { allowsConvenienceStorage } from "../cookies/consentStorage";
 import "./AdminDashboard.css";
 
 // Keep navigation limited to supported admin sections.
@@ -15,7 +16,14 @@ export default function AdminDashboard() {
   // Track the currently selected management section.
   // Restore the last selected section after a browser refresh.
   const [activeSection, setActiveSection] = useState<AdminSection>(() => {
-    const saved = sessionStorage.getItem("pylearn-admin-section");
+    let saved: string | null = null;
+    if (allowsConvenienceStorage()) {
+      try {
+        saved = sessionStorage.getItem("pylearn-admin-section");
+      } catch {
+        // Use the default section if storage is unavailable.
+      }
+    }
 
     if (
       saved === "overview" ||
@@ -32,7 +40,13 @@ export default function AdminDashboard() {
 
   // Remember navigation changes for this browser tab.
   useEffect(() => {
-    sessionStorage.setItem("pylearn-admin-section", activeSection);
+    if (allowsConvenienceStorage()) {
+      try {
+        sessionStorage.setItem("pylearn-admin-section", activeSection);
+      } catch {
+        // Admin navigation still works without browser storage.
+      }
+    }
   }, [activeSection]);
 
   const [chapters, setChapters] = useState<Chapter[]>([]);
