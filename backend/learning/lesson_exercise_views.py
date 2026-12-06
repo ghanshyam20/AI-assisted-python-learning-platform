@@ -70,6 +70,7 @@ def create_lesson_question(student, lesson, slot, variant):
 
     try:
         for attempt in range(3):
+            content = None
             try:
                 # Feed the model concrete prior tasks so it can choose a different pattern.
                 prior = "\n".join(
@@ -128,6 +129,16 @@ def create_lesson_question(student, lesson, slot, variant):
                 return question
             except (ExerciseGenerationError, ExerciseValidationError) as error:
                 feedback = str(error)
+                if isinstance(error, ExerciseValidationError) and isinstance(content, dict):
+                    import json
+                    feedback += (
+                        "\nFailed reference solution:\n"
+                        + str(content.get("reference_solution", ""))[:1200]
+                        + "\nFailed test cases:\n"
+                        + json.dumps(content.get("test_cases", []))[:1200]
+                        + "\nGenerate a new exercise whose reference solution "
+                        "passes the specified grading requirements."
+                    )
                 logger.info(
                     "Exercise generation retry %s/3: lesson=%s slot=%s variant=%s reason=%s",
                     attempt + 1, lesson.pk, slot, variant, feedback,
