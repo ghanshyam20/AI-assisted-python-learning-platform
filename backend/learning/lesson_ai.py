@@ -48,7 +48,7 @@ ACTIONS = {
 def generate_lesson_assistance(*, action, lesson_title, page_title, context, question="", code="", history=None):
     if action not in ACTIONS:
         raise LessonAIError("Unsupported AI action.")
-    key = os.getenv("OPENAI_API_KEY")
+    key = os.getenv("OPENAI_API_KEY", "").strip()
     if not key:
         raise LessonAIError("OpenAI API key is not configured.")
     system = (
