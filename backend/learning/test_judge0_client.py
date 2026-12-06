@@ -11,7 +11,10 @@ from django.test import SimpleTestCase
 from .judge0_client import Judge0Error, execute_python
 
 
-@patch.dict("os.environ", {"PISTON_URL": ""})
+@patch.dict("os.environ", {
+    "PISTON_URL": "",
+    "JUDGE0_RAPIDAPI_KEY": "",
+})
 class Judge0ClientTests(SimpleTestCase):
     def mock_response(self, result):
         return io.BytesIO(json.dumps(result).encode("utf-8"))
@@ -92,6 +95,69 @@ class Judge0ClientTests(SimpleTestCase):
         mock_urlopen.return_value = self.mock_response({
             "token": "pending-submission",
         })
+
+        with self.assertRaises(Judge0Error):
+            execute_python("print(1)")
+
+
+@patch.dict("os.environ", {
+    "PISTON_URL": "",
+    "JUDGE0_RAPIDAPI_KEY": "fake-test-key",
+})
+class RapidAPIClientTests(SimpleTestCase):
+    def mock_response(self, data):
+        response = __import__("unittest.mock", fromlist=["Mock"]).Mock()
+        response.json.return_value = data
+        return response
+
+    @patch("requests.get")
+    @patch("requests.post")
+    def test_successful_execution(self, mock_post, mock_get):
+        mock_post.return_value = self.mock_response({"token": "test-token"})
+        mock_get.return_value = self.mock_response({
+            "status": {"id": 3},
+            "stdout": "5\n",
+            "stderr": None,
+        })
+
+        result = execute_python("print(2 + 3)")
+
+        self.assertEqual(result["status_id"], 3)
+        self.assertEqual(result["stdout"], "5\n")
+        self.assertEqual(mock_post.call_args.kwargs["json"]["language_id"], 100)
+        self.assertEqual(
+            mock_post.call_args.kwargs["headers"]["X-RapidAPI-Key"],
+            "fake-test-key",
+        )
+
+    @patch("learning.judge0_client.time.sleep")
+    @patch("requests.get")
+    @patch("requests.post")
+    def test_queued_execution(self, mock_post, mock_get, mock_sleep):
+        mock_post.return_value = self.mock_response({"token": "test-token"})
+        mock_get.side_effect = [
+            self.mock_response({"status": {"id": 1}}),
+            self.mock_response({"status": {"id": 2}}),
+            self.mock_response({"status": {"id": 3}, "stdout": "OK\n"}),
+        ]
+
+        result = execute_python("print('OK')")
+
+        self.assertEqual(result["stdout"], "OK\n")
+        self.assertEqual(mock_get.call_count, 3)
+
+    @patch("requests.post")
+    def test_missing_submission_token(self, mock_post):
+        mock_post.return_value = self.mock_response({})
+
+        with self.assertRaises(Judge0Error):
+            execute_python("print(1)")
+
+    @patch("requests.post")
+    def test_api_failure(self, mock_post):
+        import requests
+
+        mock_post.side_effect = requests.ConnectionError("Test failure")
 
         with self.assertRaises(Judge0Error):
             execute_python("print(1)")
