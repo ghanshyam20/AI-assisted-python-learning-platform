@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -79,11 +80,88 @@ def execute_piston_python(code, stdin=""):
     }
 
 
+
+def execute_rapidapi_python(code, stdin=""):
+    """Execute Python 3.12 using Judge0 CE through RapidAPI."""
+    import time
+    import requests
+
+    key = os.getenv("JUDGE0_RAPIDAPI_KEY", "").strip()
+    if not key:
+        raise Judge0Error("RapidAPI key is not configured.")
+
+    base_url = "https://judge0-ce.p.rapidapi.com"
+    headers = {
+        "X-RapidAPI-Key": key,
+        "X-RapidAPI-Host": "judge0-ce.p.rapidapi.com",
+    }
+
+    try:
+        response = requests.post(
+            f"{base_url}/submissions",
+            params={"base64_encoded": "false", "wait": "false"},
+            headers=headers,
+            json={
+                "language_id": 100,
+                "source_code": code,
+                "stdin": stdin,
+                "cpu_time_limit": 2,
+                "wall_time_limit": 5,
+                "memory_limit": 128000,
+                "enable_network": False,
+            },
+            timeout=15,
+        )
+        response.raise_for_status()
+        submission = response.json()
+        token = submission.get("token")
+        if not isinstance(token, str) or not token:
+            raise Judge0Error("Judge0 did not return a submission token.")
+
+        for attempt in range(20):
+            if attempt:
+                time.sleep(0.75)
+
+            response = requests.get(
+                f"{base_url}/submissions/{urllib.parse.quote(token, safe='')}",
+                params={"base64_encoded": "false"},
+                headers=headers,
+                timeout=15,
+            )
+            response.raise_for_status()
+            result = response.json()
+
+            status = result.get("status")
+            status_id = status.get("id") if isinstance(status, dict) else None
+
+            if status_id in (1, 2):
+                continue
+
+            if not isinstance(status_id, int):
+                raise Judge0Error("Invalid Judge0 execution status.")
+
+            return {
+                "status_id": status_id,
+                "stdout": result.get("stdout") or "",
+                "stderr": result.get("stderr") or "",
+                "compile_output": result.get("compile_output") or "",
+                "message": result.get("message") or "",
+            }
+
+        raise Judge0Error("Judge0 execution timed out.")
+
+    except (requests.RequestException, ValueError, TypeError) as error:
+        raise Judge0Error("RapidAPI execution request failed.") from error
+
+
 def execute_python(code, stdin=""):
     """Run Python using the configured execution service."""
 
     if os.getenv("PISTON_URL"):
         return execute_piston_python(code, stdin)
+
+    if os.getenv("JUDGE0_RAPIDAPI_KEY", "").strip():
+        return execute_rapidapi_python(code, stdin)
 
 
     base_url = os.getenv("JUDGE0_URL", "").rstrip("/")
