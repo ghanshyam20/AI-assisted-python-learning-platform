@@ -32,3 +32,9 @@ coverage/
 
 # Local Judge0 credentials
 /infrastructure/judge0/judge0.conf
+
+# Django generated static files
+/backend/staticfiles/
+
+# Generated React production build
+/backend/frontend_dist/
