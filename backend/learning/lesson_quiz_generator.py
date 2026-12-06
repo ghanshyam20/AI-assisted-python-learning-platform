@@ -66,7 +66,7 @@ def validate_quiz(data):
 
 
 def generate_lesson_quiz(*, chapter_title, lesson_title, context, previous_questions=None):
-    key = os.getenv("OPENAI_API_KEY")
+    key = os.getenv("OPENAI_API_KEY", "").strip()
     if not key:
         raise QuizGenerationError("OpenAI API key is not configured.")
 
