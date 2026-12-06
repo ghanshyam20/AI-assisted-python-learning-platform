@@ -147,13 +147,16 @@ CSRF_TRUSTED_ORIGINS = list(CSRF_TRUSTED_ORIGINS) + [
     "http://127.0.0.1:5174",
 ]
 
-# Local email testing; configure SMTP before production.
+# Transactional email delivery through Resend.
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",
 )
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 DEFAULT_FROM_EMAIL = os.getenv(
     "DEFAULT_FROM_EMAIL",
-    "PyLearn <noreply@example.com>",
+    "PyLearn <noreply@careerclub.ghans.me>",
 )
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+PASSWORD_RESET_TIMEOUT = 3600

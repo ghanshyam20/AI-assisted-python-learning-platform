@@ -295,3 +295,19 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+
+.auth-forgot-link {
+  margin-top: -8px;
+  text-align: right;
+}
+
+.auth-forgot-link a {
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-forgot-link a:hover {
+  text-decoration: underline;
+}

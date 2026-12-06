@@ -1,3 +1,4 @@
+from .password_reset import PasswordResetRequestView, PasswordResetConfirmView
 from .account_views import EmailChangeRequestView, EmailChangeConfirmView
 from .account_views import AccountDetailsView, PasswordChangeView, RevokeOtherSessionsView
 from django.urls import path
@@ -13,6 +14,8 @@ from .views import (
 )
 
 urlpatterns = [
+    path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("account/email-change/confirm/", EmailChangeConfirmView.as_view(), name="account-email-confirm"),
     path("account/email-change/", EmailChangeRequestView.as_view(), name="account-email-change"),
     path("account/sessions/revoke/", RevokeOtherSessionsView.as_view(), name="account-sessions-revoke"),

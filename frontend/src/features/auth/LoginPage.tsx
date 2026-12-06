@@ -107,6 +107,10 @@ export function LoginPage() {
             </span>
           </label>
 
+          <div className="auth-forgot-link">
+            <Link to="/forgot-password">Forgot password?</Link>
+          </div>
+
           {error && (
             <p className="auth-error" role="alert">{error}</p>
           )}
