@@ -32,6 +32,7 @@ import {
   NotFound,
 } from './pages/Pages'
 
+import { CookieConsent } from './features/cookies/CookieConsent'
 import './App.css'
 
 const studentNavigation = [
@@ -102,6 +103,7 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
+      <CookieConsent />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />

@@ -1,0 +1,192 @@
+/* PyLearn cookie consent */
+
+.pylearn-cookie-panel,
+.pylearn-cookie-reopen {
+  position: fixed;
+  z-index: 9999;
+  background: #182338;
+  color: #FFFFFF;
+  font-family: inherit;
+  box-shadow: 0 18px 48px rgba(12, 21, 38, 0.26);
+}
+
+.pylearn-cookie-panel {
+  bottom: 24px;
+  left: 24px;
+  width: min(370px, calc(100vw - 32px));
+  max-height: min(80vh, 680px);
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid #35445B;
+  border-radius: 16px;
+  box-sizing: border-box;
+}
+
+.pylearn-cookie-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.pylearn-cookie-heading > div {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+
+.pylearn-cookie-heading strong {
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.pylearn-cookie-heading small {
+  color: #B5C2D4;
+  font-size: 11px;
+}
+
+.pylearn-cookie-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #3C382B;
+  color: #F6C453;
+}
+
+.pylearn-cookie-panel p {
+  margin: 15px 0;
+  color: #E4EAF2;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.pylearn-cookie-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.pylearn-cookie-actions button {
+  flex: 1;
+  min-height: 38px;
+  padding: 8px;
+  border: 1px solid #748299;
+  border-radius: 8px;
+  background: transparent;
+  color: #FFFFFF;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pylearn-cookie-actions button:last-child {
+  background: #F6C453;
+  border-color: #F6C453;
+  color: #251B08;
+}
+
+.pylearn-cookie-actions button:hover {
+  filter: brightness(1.08);
+}
+
+.pylearn-cookie-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pylearn-cookie-links button {
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: #F6C453;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pylearn-cookie-category {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid #35445B;
+}
+
+.pylearn-cookie-category > div {
+  display: grid;
+  gap: 5px;
+}
+
+.pylearn-cookie-category strong,
+.pylearn-cookie-policy strong {
+  color: #FFFFFF;
+  font-size: 12px;
+}
+
+.pylearn-cookie-category small {
+  color: #CED8E5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.pylearn-cookie-category > span {
+  flex-shrink: 0;
+  align-self: start;
+  color: #F6C453;
+  font-size: 10px;
+}
+
+.pylearn-cookie-policy a {
+  display: block;
+  margin: 10px 0;
+  color: #F6C453;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pylearn-cookie-policy code {
+  color: #F6C453;
+  overflow-wrap: anywhere;
+}
+
+.pylearn-cookie-close {
+  border: 0;
+  background: transparent;
+  color: #CED8E5;
+  cursor: pointer;
+}
+
+.pylearn-cookie-reopen {
+  bottom: 20px;
+  left: 20px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #35445B;
+  border-radius: 50%;
+  color: #F6C453;
+  cursor: pointer;
+}
+
+.pylearn-cookie-panel button:focus-visible,
+.pylearn-cookie-reopen:focus-visible,
+.pylearn-cookie-policy a:focus-visible {
+  outline: 2px solid #F6C453;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .pylearn-cookie-panel {
+    left: 16px;
+    bottom: 16px;
+    padding: 15px;
+  }
+}
