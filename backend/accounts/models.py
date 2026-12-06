@@ -44,3 +44,34 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.email
+
+
+class PrivacyRequest(models.Model):
+    KINDS = [
+        ("access", "Access"),
+        ("rectification", "Rectification"),
+        ("restriction", "Restriction"),
+        ("objection", "Objection"),
+        ("erasure", "Erasure"),
+    ]
+
+    STATUSES = [
+        ("pending", "Pending"),
+        ("in_review", "In review"),
+        ("completed", "Completed"),
+        ("rejected", "Rejected"),
+    ]
+
+    student = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="privacy_requests",
+    )
+    kind = models.CharField(max_length=20, choices=KINDS)
+    description = models.TextField(max_length=2000)
+    status = models.CharField(max_length=20, choices=STATUSES, default="pending")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
