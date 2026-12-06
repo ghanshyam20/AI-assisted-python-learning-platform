@@ -1,3 +1,5 @@
+from .privacy_views import LearningDataEraseView, PrivacyRequestView, AccountDeleteView
+from .data_export import StudentDataExportView
 from .password_reset import PasswordResetRequestView, PasswordResetConfirmView
 from .account_views import EmailChangeRequestView, EmailChangeConfirmView
 from .account_views import AccountDetailsView, PasswordChangeView, RevokeOtherSessionsView
@@ -14,6 +16,10 @@ from .views import (
 )
 
 urlpatterns = [
+    path("account/delete/", AccountDeleteView.as_view(), name="account-delete"),
+    path("account/privacy-requests/", PrivacyRequestView.as_view(), name="account-privacy-requests"),
+    path("account/learning-data/erase/", LearningDataEraseView.as_view(), name="account-learning-erase"),
+    path("account/exports/", StudentDataExportView.as_view(), name="account-data-export"),
     path("password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
     path("password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("account/email-change/confirm/", EmailChangeConfirmView.as_view(), name="account-email-confirm"),

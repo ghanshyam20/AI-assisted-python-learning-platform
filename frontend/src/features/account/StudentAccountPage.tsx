@@ -144,7 +144,7 @@ export function StudentAccountPage() {
     if (deleteConfirmation !== 'DELETE MY ACCOUNT' || !deletePassword) {
       setNotice({ kind: 'error', text: 'Enter your password and type DELETE MY ACCOUNT exactly.' }); return
     }
-    if (!window.confirm('Send the account deletion request? This may permanently remove your account and eligible learning data.')) return
+    if (!window.confirm('Permanently delete your PyLearn account and saved learning data? This cannot be undone.')) return
     void runAction(() => studentAccountApi.deleteAccount(deletePassword, deleteConfirmation), () => navigate('/login', { replace: true }))
   }
 
@@ -174,10 +174,10 @@ export function StudentAccountPage() {
         </>}
         {section === 'data' && <>
           <SectionHeading eyebrow="03 / YOUR DATA" icon={Download} title="Learning records" description="Your learning activity belongs in a place where you can review and manage it." />
-          <div className="account-action-card"><div className="account-action-icon"><Download size={21}/></div><div><h3>Request a copy of your data</h3><p>Request account details, saved exercise attempts, progress and relevant AI learning records. The server will prepare an export when available.</p><button className="account-outline-button" disabled={busy} type="button" onClick={() => void runAction(studentAccountApi.requestExport)}>Request data export <ArrowRight size={16}/></button></div></div>
+          <div className="account-action-card"><div className="account-action-icon"><Download size={21}/></div><div><h3>Request a copy of your data</h3><p>Download a copy of your account details, learning progress, exercise submissions, quiz results and saved AI tutor conversations.</p><button className="account-outline-button" disabled={busy} type="button" onClick={() => void runAction(studentAccountApi.requestExport)}>Download my data <ArrowRight size={16}/></button></div></div>
           <div className="account-action-card"><div className="account-action-icon is-amber"><FileClock size={21}/></div><div><h3>How long is my data kept?</h3><p>Retention periods and any legal exceptions must be explained in the published privacy notice. A learning-data reset is different from closing your account.</p></div></div>
           <div className="account-rule"/><div className="account-subheading"><Trash2 size={18}/><h3>Delete learning activity</h3></div><p className="account-supporting">Request deletion of eligible saved exercise submissions, XP and progress. Your login account stays in place. Some records may be retained when legally required.</p>
-          <form className="account-form" onSubmit={eraseLearning}><FormField label="Account password"><input required type="password" autoComplete="current-password" value={erasePassword} onChange={event => setErasePassword(event.target.value)}/></FormField><label className="account-check"><input type="checkbox" checked={eraseConfirm} onChange={event => setEraseConfirm(event.target.checked)}/> I understand that deleted learning records may not be recoverable.</label><div className="account-form-actions"><AccountButton danger busy={busy}>Request learning-data deletion</AccountButton></div></form>
+          <form className="account-form" onSubmit={eraseLearning}><FormField label="Account password"><input required type="password" autoComplete="current-password" value={erasePassword} onChange={event => setErasePassword(event.target.value)}/></FormField><label className="account-check"><input type="checkbox" checked={eraseConfirm} onChange={event => setEraseConfirm(event.target.checked)}/> I understand that deleted learning records may not be recoverable.</label><div className="account-form-actions"><AccountButton danger busy={busy}>Delete my learning data</AccountButton></div></form>
         </>}
         {section === 'privacy' && <>
           <SectionHeading eyebrow="04 / PRIVACY" icon={ShieldCheck} title="Privacy & your rights" description="Understand your options and contact the team about personal-data processing." />
@@ -187,9 +187,9 @@ export function StudentAccountPage() {
         </>}
         {section === 'delete' && <>
           <SectionHeading eyebrow="05 / ACCOUNT CLOSURE" icon={ShieldAlert} title="Delete your account" description="This action can affect access to your lessons and saved learning history." />
-          <div className="account-danger-panel"><ShieldAlert size={22}/><div><strong>Read this before continuing</strong><p>An account deletion request may permanently remove your profile and eligible learning data. Some information may need to be retained for legal reasons. Export anything you need first.</p></div></div>
-          <form className="account-form" onSubmit={closeAccount}><FormField label="Current password"><input required type="password" autoComplete="current-password" value={deletePassword} onChange={event => setDeletePassword(event.target.value)}/></FormField><FormField label="Type DELETE MY ACCOUNT to confirm"><input required autoComplete="off" spellCheck={false} value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} placeholder="DELETE MY ACCOUNT"/></FormField><div className="account-form-actions"><AccountButton danger busy={busy}>Request account deletion</AccountButton></div></form>
-          <p className="account-fineprint">Deletion is enforced by the server, not this page. The server must verify your password, check applicable retention requirements and handle active sessions.</p>
+          <div className="account-danger-panel"><ShieldAlert size={22}/><div><strong>Read this before continuing</strong><p>Deleting your account permanently removes your PyLearn profile and associated learning records. Download your data first. This cannot be undone.</p></div></div>
+          <form className="account-form" onSubmit={closeAccount}><FormField label="Current password"><input required type="password" autoComplete="current-password" value={deletePassword} onChange={event => setDeletePassword(event.target.value)}/></FormField><FormField label="Type DELETE MY ACCOUNT to confirm"><input required autoComplete="off" spellCheck={false} value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} placeholder="DELETE MY ACCOUNT"/></FormField><div className="account-form-actions"><AccountButton danger busy={busy}>Permanently delete my account</AccountButton></div></form>
+          <p className="account-fineprint">Your password and confirmation are checked before deletion. You will be signed out when your account is deleted.</p>
         </>}
       </div></div>
     </>}

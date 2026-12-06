@@ -45,7 +45,30 @@ export const studentAccountApi = {
   confirmEmailChange: (token: string) => accountRequest<{ detail: string }>('/email-change/confirm/', 'POST', { token }),
   changePassword: (change: PasswordChange) => accountRequest<{ detail: string }>('/password/', 'POST', change),
   signOutOtherSessions: (password: string) => accountRequest<{ detail: string }>('/sessions/revoke/', 'POST', { password }),
-  requestExport: () => accountRequest<{ detail: string; request_id?: string }>('/exports/', 'POST', {}),
+  requestExport: async () => {
+    const response = await fetch(`${ACCOUNT_ROOT}/exports/`, {
+      credentials: 'include',
+      cache: 'no-store',
+    })
+
+    if (!response.ok) {
+      throw new Error('Your data could not be downloaded. Please try again.')
+    }
+
+    const file = await response.blob()
+    const url = URL.createObjectURL(file)
+    const link = document.createElement('a')
+
+    link.href = url
+    link.download = 'pylearn-my-data.json'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+
+    return { detail: 'Your PyLearn data has been downloaded.' }
+  },
   requestLearningErase: (password: string) => accountRequest<{ detail: string }>('/learning-data/erase/', 'POST', { password }),
   submitPrivacyRequest: (kind: PrivacyRequestKind, description: string) => accountRequest<{ detail: string }>('/privacy-requests/', 'POST', { kind, description }),
   deleteAccount: (password: string, confirmation: string) => accountRequest<{ detail: string }>('/delete/', 'POST', { password, confirmation }),
