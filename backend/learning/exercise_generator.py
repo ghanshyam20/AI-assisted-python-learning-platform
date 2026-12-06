@@ -127,7 +127,7 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
 
     lesson_context = "\n".join(part for part in lesson_parts if part)[:12000]
 
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
     if not api_key:
         raise ExerciseGenerationError("OpenAI API key is missing.")
 
