@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from rest_framework import generics, serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import BasePermission
 
 
@@ -121,3 +122,21 @@ class ManagedUserActivityView(generics.RetrieveAPIView):
                 for quiz in recent_quizzes
             ],
         })
+
+
+
+class ManagedUserDeleteView(generics.DestroyAPIView):
+    """Allow active staff to permanently delete non-staff accounts."""
+
+    permission_classes = [IsActiveStaff]
+    queryset = get_user_model().objects.all()
+    http_method_names = ["delete", "options"]
+
+    def perform_destroy(self, instance):
+        if instance.pk == self.request.user.pk:
+            raise PermissionDenied("You cannot delete your own account.")
+
+        if instance.is_staff or instance.is_superuser:
+            raise PermissionDenied("Staff accounts cannot be deleted here.")
+
+        instance.delete()
