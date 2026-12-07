@@ -71,3 +71,22 @@ class GradingSchemaTests(SimpleTestCase):
         ]
         with self.assertRaises(InvalidGradingSchema):
             validate_test_cases(cases)
+
+
+class VariablePrintTemplateSchemaTests(SimpleTestCase):
+    def test_fixed_text_and_personal_value(self):
+        cases = [{
+            "type": "variable_print_template",
+            "variables": [{"name": "name", "type": "str"}],
+            "lines": [{"text": "Welcome,"}, {"variable": "name"}],
+        }]
+        self.assertEqual(validate_test_cases(cases), "variable_print_template")
+
+    def test_unknown_variable_rejected(self):
+        cases = [{
+            "type": "variable_print_template",
+            "variables": [{"name": "name", "type": "str"}],
+            "lines": [{"text": "Welcome,"}, {"variable": "city"}],
+        }]
+        with self.assertRaises(InvalidGradingSchema):
+            validate_test_cases(cases)

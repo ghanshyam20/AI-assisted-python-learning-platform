@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+from .exercise_validation import ExerciseValidationError
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -247,3 +249,117 @@ class FreePracticeHistoryTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertIn(response.status_code, (401, 403))
+
+
+class FreePracticeGenerationTests(TestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.student = User.objects.create_user(
+            email="generation-student@example.com",
+            password="test-password-123",
+        )
+        self.client.force_login(self.student)
+        self.url = reverse("generate-exercise")
+        self.content = {
+            "title": "Sum even numbers",
+            "instructions": (
+                "Write sum_even(numbers) returning the sum of even integers."
+            ),
+            "starter_code": "def sum_even(numbers):\n    pass",
+            "reference_solution": (
+                "def sum_even(numbers):\n"
+                "    return sum(n for n in numbers if n % 2 == 0)"
+            ),
+            "test_cases": [
+                {"type": "function", "function_name": "sum_even",
+                 "args": [[1, 2, 3, 4]], "expected": 6},
+                {"type": "function", "function_name": "sum_even",
+                 "args": [[2, 4, 6]], "expected": 12},
+                {"type": "function", "function_name": "sum_even",
+                 "args": [[]], "expected": 0},
+            ],
+            "hints": ["Use a loop", "Check even numbers", "Use modulo"],
+        }
+
+    @patch("learning.exercise_views.finish_ai_request")
+    @patch("learning.exercise_views.reserve_ai_request")
+    @patch("learning.exercise_views.validate_reference_solution")
+    @patch("learning.exercise_views.generate_exercise")
+    def test_function_challenge_saved_without_lesson(
+        self, generate, validate, reserve, finish
+    ):
+        generate.return_value = self.content
+        reserve.return_value = object()
+
+        response = self.client.post(
+            self.url, {"topic": "loops", "difficulty": "intermediate"}
+        )
+
+        self.assertEqual(response.status_code, 201)
+        generate.assert_called_once_with("loops", "intermediate")
+        validate.assert_called_once_with(self.content)
+
+        exercise = Exercise.objects.get(id=response.json()["id"])
+        self.assertIsNone(exercise.lesson_id)
+        self.assertEqual(exercise.topic, "loops")
+        self.assertEqual(exercise.difficulty, "intermediate")
+        self.assertEqual(len(exercise.test_cases), 3)
+        self.assertNotIn("reference_solution", response.json())
+        self.assertNotIn("test_cases", response.json())
+        finish.assert_called_once_with(reserve.return_value, succeeded=True)
+
+    @patch("learning.exercise_views.finish_ai_request")
+    @patch("learning.exercise_views.reserve_ai_request")
+    @patch("learning.exercise_views.validate_reference_solution")
+    @patch("learning.exercise_views.generate_exercise")
+    def test_invalid_generation_retries_before_saving(
+        self, generate, validate, reserve, finish
+    ):
+        generate.return_value = self.content
+        reserve.return_value = object()
+        validate.side_effect = [
+            ExerciseValidationError("Invalid reference solution"),
+            None,
+        ]
+
+        response = self.client.post(
+            self.url, {"topic": "functions", "difficulty": "advanced"}
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(validate.call_count, 2)
+        self.assertEqual(
+            Exercise.objects.filter(student=self.student).count(), 1
+        )
+        finish.assert_called_once_with(reserve.return_value, succeeded=True)
+
+    @patch("learning.exercise_views.finish_ai_request")
+    @patch("learning.exercise_views.reserve_ai_request")
+    @patch("learning.exercise_views.validate_reference_solution")
+    @patch("learning.exercise_views.generate_exercise")
+    def test_three_invalid_generations_save_nothing(
+        self, generate, validate, reserve, finish
+    ):
+        generate.return_value = self.content
+        reserve.return_value = object()
+        validate.side_effect = ExerciseValidationError(
+            "Reference solution failed"
+        )
+
+        response = self.client.post(
+            self.url, {"topic": "loops", "difficulty": "advanced"}
+        )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(generate.call_count, 3)
+        self.assertFalse(
+            Exercise.objects.filter(student=self.student).exists()
+        )
+        finish.assert_called_once_with(reserve.return_value, succeeded=False)
+
+    def test_invalid_topic_rejected_without_generation(self):
+        response = self.client.post(
+            self.url, {"topic": "unknown", "difficulty": "beginner"}
+        )
+        self.assertEqual(response.status_code, 400)

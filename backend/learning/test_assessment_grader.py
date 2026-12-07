@@ -318,3 +318,107 @@ class ConversionContractTests(SimpleTestCase):
         }
         with self.assertRaises(ExerciseValidationError):
             validate_reference_solution(exercise)
+
+
+class VariablePrintTemplateGradingTests(SimpleTestCase):
+    def setUp(self):
+        self.cases = [{
+            "type": "variable_print_template",
+            "variables": [{"name": "name", "type": "str"}],
+            "lines": [{"text": "Welcome,"}, {"variable": "name"}],
+        }]
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_student_chosen_name_passes(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "Welcome,\nBaidehi\n"}
+        code = 'name = "Baidehi"\nprint("Welcome,")\nprint(name)'
+        self.assertTrue(grade_lesson_code(code, self.cases))
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_different_name_passes(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "Welcome,\nAlice\n"}
+        code = 'name = "Alice"\nprint("Welcome,")\nprint(name)'
+        self.assertTrue(grade_lesson_code(code, self.cases))
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_wrong_greeting_rejected(self, execute):
+        code = 'name = "Baidehi"\nprint("welcome,")\nprint(name)'
+        self.assertFalse(grade_lesson_code(code, self.cases))
+        execute.assert_not_called()
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_hardcoded_name_rejected(self, execute):
+        code = 'name = "Baidehi"\nprint("Welcome,")\nprint("Baidehi")'
+        self.assertFalse(grade_lesson_code(code, self.cases))
+        execute.assert_not_called()
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_wrong_variable_type_rejected(self, execute):
+        code = 'name = 123\nprint("Welcome,")\nprint(name)'
+        self.assertFalse(grade_lesson_code(code, self.cases))
+        execute.assert_not_called()
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_runtime_failure_rejected(self, execute):
+        execute.return_value = {"status_id": 11, "stdout": ""}
+        code = 'name = "Baidehi"\nprint("Welcome,")\nprint(name)'
+        self.assertFalse(grade_lesson_code(code, self.cases))
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_free_practice_accepts_alternative_algorithms(self, execute):
+        cases = [
+            {"type": "function", "function_name": "sum_even",
+             "args": [[1, 2, 3, 4]], "expected": 6},
+            {"type": "function", "function_name": "sum_even",
+             "args": [[2, 4, 6]], "expected": 12},
+            {"type": "function", "function_name": "sum_even",
+             "args": [[]], "expected": 0},
+        ]
+
+        solutions = [
+            """
+def sum_even(numbers):
+    return sum(n for n in numbers if n % 2 == 0)
+""",
+            """
+def sum_even(numbers):
+    total = 0
+    for number in numbers:
+        if number % 2 == 0:
+            total += number
+    return total
+""",
+        ]
+
+        for solution in solutions:
+            with self.subTest(solution=solution):
+                execute.reset_mock()
+                execute.side_effect = [
+                    {"status_id": 3, "stdout": "6\n"},
+                    {"status_id": 3, "stdout": "12\n"},
+                    {"status_id": 3, "stdout": "0\n"},
+                ]
+                self.assertTrue(grade_lesson_code(solution, cases))
+                self.assertEqual(execute.call_count, 3)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_free_practice_rejects_failed_edge_case(self, execute):
+        cases = [
+            {"type": "function", "function_name": "sum_even",
+             "args": [[1, 2, 3, 4]], "expected": 6},
+            {"type": "function", "function_name": "sum_even",
+             "args": [[]], "expected": 0},
+        ]
+
+        execute.side_effect = [
+            {"status_id": 3, "stdout": "6\n"},
+            {"status_id": 3, "stdout": "1\n"},
+        ]
+
+        self.assertFalse(
+            grade_lesson_code(
+                "def sum_even(numbers): return sum(numbers)",
+                cases,
+            )
+        )
+        self.assertEqual(execute.call_count, 2)

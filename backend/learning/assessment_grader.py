@@ -109,6 +109,60 @@ def grade_lesson_code(code, test_cases):
             == test_cases[0]["expected_output"].strip()
         )
 
+    if mode == "variable_print_template":
+        try:
+            tree = ast.parse(code)
+        except (SyntaxError, ValueError, TypeError):
+            return False
+
+        case = test_cases[0]
+        required = {item["name"]: item["type"] for item in case["variables"]}
+        values = {}
+        printed = []
+
+        for statement in tree.body:
+            if isinstance(statement, ast.Assign):
+                if len(statement.targets) != 1 or not isinstance(statement.targets[0], ast.Name):
+                    return False
+                name = statement.targets[0].id
+                if name not in required or name in values:
+                    return False
+                try:
+                    value = ast.literal_eval(statement.value)
+                except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                    return False
+                if type(value) is not {"str": str, "int": int, "float": float}[required[name]]:
+                    return False
+                values[name] = value
+            elif isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call):
+                call = statement.value
+                if (not isinstance(call.func, ast.Name) or call.func.id != "print"
+                        or len(call.args) != 1 or call.keywords):
+                    return False
+                argument = call.args[0]
+                if isinstance(argument, ast.Name) and argument.id in required:
+                    printed.append({"variable": argument.id})
+                elif isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                    printed.append({"text": argument.value})
+                else:
+                    return False
+            else:
+                return False
+
+        if set(values) != set(required) or printed != case["lines"]:
+            return False
+
+        expected_output = "\n".join(
+            line["text"] if "text" in line else str(values[line["variable"]])
+            for line in case["lines"]
+        ) + "\n"
+        result = execute_python(code)
+        return (
+            result.get("status_id") == 3
+            and isinstance(result.get("stdout"), str)
+            and result["stdout"] == expected_output
+        )
+
     if mode == "variable_print_types":
         # Check the student's own values instead of expecting example values.
         try:

@@ -25,14 +25,28 @@ def generate_exercise(topic, difficulty):
     prompt = (
         f"Create one {difficulty} Python exercise about {topic}.\n"
         "Keep the question focused on the topic.\n"
-        "The program must print a deterministic result.\n"
+        "Create a self-contained programming challenge, not a tutorial or quiz.\n"
+        "For intermediate and advanced algorithm challenges, prefer a named function with\n"
+        "explicit parameters and a return value. The student may use any correct algorithm.\n"
+        "For function challenges, provide 3 to 6 function test cases, each with type=function,\n"
+        "function_name, args (JSON array), and expected (JSON value). Include normal,\n"
+        "boundary, and edge cases. All test cases must call the same named function.\n"
+        "State the exact function signature and behavior in the instructions.\n"
+        "For simple print-based beginner challenges, use one output test with an\n"
+        "explicit expected_output and exact values in the instructions.\n"
+        "Do not require one particular algorithm unless the task explicitly asks for it.\n"
+        "Never require a fixed output when students may choose their own values.\n"
+        "Specify every required name, number, and string literally in the instructions.\n"
+        "Never ask students to choose their own value when grading fixed output.\n"
         "Do not use input(), files, packages or randomness.\n"
         "Return JSON with these fields:\n"
         "title: short exercise title\n"
         "instructions: clear question for the student\n"
         "starter_code: initial code for the editor\n"
         "reference_solution: working Python solution\n"
-        "test_cases: array with one object containing expected_output\n"
+        "test_cases: use 3 to 6 type=function tests for function challenges, all with the same "
+        "function_name, and distinct args and expected JSON values. For beginner print "
+        "challenges, use one type=output test with expected_output and required_concepts.\n"
         "hints: array of exactly three progressive hints\n"
         "Hint 1: small clue.\n"
         "Hint 2: detailed approach without full code.\n"
@@ -75,12 +89,7 @@ def generate_exercise(topic, difficulty):
         tests = exercise.get("test_cases")
         hints = exercise.get("hints")
 
-        if (
-            not isinstance(tests, list)
-            or len(tests) != 1
-            or not isinstance(tests[0], dict)
-            or not isinstance(tests[0].get("expected_output"), str)
-        ):
+        if not isinstance(tests, list):
             raise ExerciseGenerationError("Invalid test cases.")
 
         if (
@@ -90,6 +99,21 @@ def generate_exercise(topic, difficulty):
         ):
             raise ExerciseGenerationError("Invalid hints.")
 
+        try:
+            mode = validate_test_cases(tests)
+        except InvalidGradingSchema as error:
+            raise ExerciseGenerationError("Invalid grading requirements.") from error
+        if mode not in ("output", "function"):
+            raise ExerciseGenerationError("Unsupported free practice grading mode.")
+        if mode == "function":
+            if not 3 <= len(tests) <= 6:
+                raise ExerciseGenerationError("Function challenges require 3 to 6 tests.")
+            if len({case["function_name"] for case in tests}) != 1:
+                raise ExerciseGenerationError("Function tests must target one function.")
+            if len({json.dumps(case["args"], sort_keys=True) for case in tests}) != len(tests):
+                raise ExerciseGenerationError("Function tests require distinct inputs.")
+        elif len(tests) != 1:
+            raise ExerciseGenerationError("Print challenges require one output test.")
         return exercise
 
     except (OpenAIError, ValueError, KeyError, IndexError) as error:
@@ -159,9 +183,14 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "Every question must have objectively verifiable requirements.\n"
         "For questions where students choose their own literal variable values, "
         "use type variable_print_types with variables in the required print order. "
+        "If the task also requires fixed printed text, use type variable_print_template "
+        "with variables and lines in exact print order. "
+        "Each line must be either {\"text\": \"fixed text\"} or "
+        "{\"variable\": \"name\"}. "
         "Each variable needs a name and a type: str, int or float. "
         "Require exactly one print(variable) per variable.\n"
-        "Use variable_print_types ONLY for simple literal assignments and direct print(variable) calls. "
+        "Use variable_print_types or variable_print_template ONLY for simple literal "
+        "assignments and direct print(variable) or print(\"fixed text\") calls. "
         "Never ask for conversion, arithmetic, concatenation, or calculations in this mode.\n"
         "For conversion questions, use fixed input values and exact output. "
         "Add a matching int_conversion, float_conversion or str_conversion "
@@ -183,7 +212,7 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "float_conversion, str_conversion. No other types or fields.\n"
         "Use required_concepts: [] when no supported concept applies.\n"
         "For try/except questions, use deterministic output tests.\n"
-        "For personal-value questions use type variable_print_types and variables; "
+        "For personal-value questions use type variable_print_types or variable_print_template; "
         "do not include a fixed expected_output.\n"
         "The expected_output must exactly match what the reference_solution prints.\n"
         "If required_concepts includes variable_assignment, the reference_solution "
@@ -269,13 +298,13 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
                     mode = validate_test_cases(tests)
                 except InvalidGradingSchema as error:
                     raise ExerciseGenerationError(f"Invalid test cases: {error}") from error
-                if mode not in ("output", "variable_print_types") or len(tests) != 1:
+                if mode not in ("output", "variable_print_types", "variable_print_template") or len(tests) != 1:
                     raise ExerciseGenerationError("Unsupported grading mode.")
                 if mode == "output" and "required_concepts" not in tests[0]:
                     raise ExerciseGenerationError("Missing required_concepts.")
                 if mode == "output" and not tests[0]["expected_output"].strip():
                     raise ExerciseGenerationError("Expected output cannot be blank.")
-                if mode == "variable_print_types":
+                if mode in ("variable_print_types", "variable_print_template"):
                     if re.search(
                         r"\b(convert|conversion|calculate|compute|multiply|divide|"
                         r"add|subtract|sum|average|plus|minus|increment|decrement)\b|[+*/%]",
