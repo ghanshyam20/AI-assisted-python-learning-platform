@@ -82,6 +82,70 @@ export default function UserManagement() {
   const [activity, setActivity] = useState<StudentActivity | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState("");
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteSuccess, setDeleteSuccess] = useState("");
+
+  async function deleteUser(user: ManagedUser) {
+    if (deletingId !== null || user.is_staff) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete "${displayName(user)}" (${user.email}) and their learning data? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingId(user.id);
+    setDeleteError("");
+    setDeleteSuccess("");
+
+    try {
+      const csrfResponse = await fetch("/api/auth/csrf/", {
+        credentials: "include",
+      });
+      if (!csrfResponse.ok) {
+        throw new Error("Unable to verify your session. Please try again.");
+      }
+
+      const csrfToken = document.cookie
+        .split("; ")
+        .find((cookie) => cookie.startsWith("csrftoken="))
+        ?.split("=")[1];
+
+      if (!csrfToken) {
+        throw new Error("CSRF token is missing. Refresh the page and try again.");
+      }
+
+      const response = await fetch(
+        `${USERS_ENDPOINT}${user.id}/`,
+        {
+          method: "DELETE",
+          credentials: "include",
+          headers: {
+            "X-CSRFToken": decodeURIComponent(csrfToken),
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 403
+            ? "You do not have permission to delete this account."
+            : `Unable to delete user (HTTP ${response.status}).`
+        );
+      }
+
+      if (selectedId === user.id) setSelectedId(null);
+      setUsers((current) => current.filter((item) => item.id !== user.id));
+      setDeleteSuccess(`User ${user.email} deleted successfully.`);
+      refresh();
+    } catch (reason) {
+      setDeleteError(
+        reason instanceof Error ? reason.message : "Unable to delete user."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   // Abort obsolete requests when leaving the page or starting a refresh.
   // Django session cookies authenticate the request; staff access is enforced by Django.
@@ -224,6 +288,16 @@ export default function UserManagement() {
           />
         </label>
 
+        {deleteError && (
+          <div className="user-message user-message-error" role="alert">
+            {deleteError}
+          </div>
+        )}
+        {deleteSuccess && (
+          <div className="user-message" role="status">
+            {deleteSuccess}
+          </div>
+        )}
         {loading && <div className="user-message" role="status">Loading registered users…</div>}
         {!loading && error && (
           <div className="user-message user-message-error" role="alert">
@@ -258,9 +332,26 @@ export default function UserManagement() {
                     </td>
                     <td>{formatDate(user.date_joined)}</td>
                     <td>
-                      <button type="button" className="user-view-button" onClick={() => setSelectedId(user.id)}>
-                        View
-                      </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <button
+                          type="button"
+                          className="user-view-button"
+                          onClick={() => setSelectedId(user.id)}
+                        >
+                          View
+                        </button>
+                        {!user.is_staff && (
+                          <button
+                            type="button"
+                            className="user-view-button"
+                            style={{ color: "#dc2626" }}
+                            disabled={deletingId !== null}
+                            onClick={() => void deleteUser(user)}
+                          >
+                            {deletingId === user.id ? "Deleting..." : "Delete"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
