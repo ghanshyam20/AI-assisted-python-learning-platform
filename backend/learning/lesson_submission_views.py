@@ -30,6 +30,89 @@ class LessonSubmissionSerializer(serializers.Serializer):
     )
 
 
+class LessonExerciseCheckView(APIView):
+    """Check the active exercise without recording an attempt or awarding XP."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, slug, slot):
+        serializer = LessonSubmissionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if not 1 <= slot <= 6:
+            return Response(
+                {"detail": "Invalid exercise slot."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        lesson = get_object_or_404(
+            Lesson,
+            slug=slug,
+            published=True,
+            chapter__published=True,
+        )
+
+        progress = get_object_or_404(
+            LessonExerciseProgress,
+            student=request.user,
+            lesson=lesson,
+            slot=slot,
+        )
+
+        if progress.completed_at is not None:
+            return Response(
+                {"detail": "This exercise is already completed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        exercise = get_object_or_404(
+            Exercise,
+            student=request.user,
+            lesson=lesson,
+            lesson_slot=slot,
+            variant_number=progress.active_variant,
+            round_number=progress.round_number,
+        )
+
+        try:
+            passed = grade_lesson_code(
+                serializer.validated_data["code"],
+                exercise.test_cases,
+            )
+        except AssessmentConfigurationError:
+            return Response(
+                {"detail": "Exercise tests are unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        except Judge0Error:
+            return Response(
+                {"detail": "Code execution is temporarily unavailable."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        # The exercise may change while external code execution is running.
+        progress.refresh_from_db()
+
+        if (
+            progress.completed_at is not None
+            or progress.active_variant != exercise.variant_number
+            or progress.round_number != exercise.round_number
+        ):
+            return Response(
+                {"detail": "The active exercise changed. Check again."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        return Response({
+            "passed": passed,
+            "message": (
+                "Your answer passed the exercise checks. You can submit it."
+                if passed else
+                "Your code did not pass the exercise checks. Review the instructions and try again."
+            ),
+        })
+
+
 class LessonExerciseSubmitView(APIView):
     permission_classes = [IsAuthenticated]
 
