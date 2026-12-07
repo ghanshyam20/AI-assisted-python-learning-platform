@@ -44,6 +44,44 @@ def validate_test_cases(test_cases):
                 if not isinstance(name, str) or not name.isidentifier():
                     raise InvalidGradingSchema("Invalid variable name.")
 
+        elif mode == "variable_print_template":
+            if len(test_cases) != 1:
+                raise InvalidGradingSchema("Template tests require one case.")
+
+            variables = case.get("variables")
+            lines = case.get("lines")
+            if not isinstance(variables, list) or not 1 <= len(variables) <= 5:
+                raise InvalidGradingSchema("Invalid template variables.")
+            if not isinstance(lines, list) or not 1 <= len(lines) <= 10:
+                raise InvalidGradingSchema("Invalid template output lines.")
+
+            names = set()
+            for variable in variables:
+                if not isinstance(variable, dict) or set(variable) != {"name", "type"}:
+                    raise InvalidGradingSchema("Invalid template variable definition.")
+                name = variable["name"]
+                if not isinstance(name, str) or not name.isidentifier() or name in names:
+                    raise InvalidGradingSchema("Invalid template variable name.")
+                if variable["type"] not in ("str", "int", "float"):
+                    raise InvalidGradingSchema("Unsupported template variable type.")
+                names.add(name)
+
+            referenced = set()
+            for line in lines:
+                if not isinstance(line, dict) or len(line) != 1:
+                    raise InvalidGradingSchema("Invalid template output line.")
+                if "text" in line:
+                    if not isinstance(line["text"], str) or "\n" in line["text"] or "\r" in line["text"]:
+                        raise InvalidGradingSchema("Invalid fixed output line.")
+                elif "variable" in line:
+                    if not isinstance(line["variable"], str) or line["variable"] not in names:
+                        raise InvalidGradingSchema("Unknown template output variable.")
+                    referenced.add(line["variable"])
+                else:
+                    raise InvalidGradingSchema("Unsupported template output line.")
+            if referenced != names:
+                raise InvalidGradingSchema("Every template variable must be printed.")
+
         elif mode == "variable_print_types":
             if len(test_cases) != 1:
                 raise InvalidGradingSchema("Variable tests require one case.")

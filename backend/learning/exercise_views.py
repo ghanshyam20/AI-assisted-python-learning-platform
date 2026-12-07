@@ -17,11 +17,12 @@ from .ai_quota import (
     finish_ai_request,
     reserve_ai_request,
 )
+from .exercise_validation import ExerciseValidationError, validate_reference_solution
 from .exercise_generator import (
     ExerciseGenerationError,
     generate_exercise,
 )
-from .models import Exercise, Lesson
+from .models import Exercise
 
 
 class GenerateExerciseSerializer(serializers.Serializer):
@@ -40,7 +41,6 @@ class GenerateExerciseSerializer(serializers.Serializer):
     difficulty = serializers.ChoiceField(
         choices=["beginner", "intermediate", "advanced"]
     )
-    lesson_slug = serializers.SlugField(required=False)
 
 
 class GenerateExerciseView(APIView):
@@ -52,25 +52,6 @@ class GenerateExerciseView(APIView):
 
         topic = serializer.validated_data["topic"]
         difficulty = serializer.validated_data["difficulty"]
-        lesson_slug = serializer.validated_data.get("lesson_slug")
-
-        lesson = None
-
-        if lesson_slug:
-            lesson = Lesson.objects.filter(
-                slug=lesson_slug,
-                published=True,
-                chapter__published=True,
-            ).first()
-
-            if lesson is None:
-                return Response(
-                    {"detail": "Lesson not found."},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-
-            topic = lesson.title
-
         try:
             usage = reserve_ai_request(request.user)
         except AIQuotaExceeded as error:
@@ -80,12 +61,21 @@ class GenerateExerciseView(APIView):
             )
 
         try:
-            content = generate_exercise(topic, difficulty)
+            generation_error = None
+            for _ in range(3):
+                try:
+                    content = generate_exercise(topic, difficulty)
+                    validate_reference_solution(content)
+                    break
+                except (ExerciseGenerationError, ExerciseValidationError) as error:
+                    generation_error = error
+            else:
+                raise ExerciseGenerationError("Could not generate a verified exercise.") from generation_error
 
             with transaction.atomic():
                 exercise = Exercise.objects.create(
                     student=request.user,
-                    lesson=lesson,
+                    lesson=None,
                     topic=topic,
                     difficulty=difficulty,
                     title=content["title"][:200],

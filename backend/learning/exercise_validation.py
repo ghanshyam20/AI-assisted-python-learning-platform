@@ -20,10 +20,35 @@ def validate_reference_solution(exercise):
     if not isinstance(solution, str) or not solution.strip():
         raise ExerciseValidationError("Missing reference solution.")
 
+    # Fixed output cannot assess a value the student is allowed to choose.
+    import re
+
+    instructions = exercise.get("instructions", "")
+    if not isinstance(instructions, str):
+        raise ExerciseValidationError("Invalid exercise instructions.")
+
+    personal_choice = re.search(
+        r"\b(?:your\s+own|of\s+your\s+choice|"
+        r"any\s+(?:name|city|word|number|value|string)|"
+        r"choose\s+(?:your\s+own|any)|"
+        r"pick\s+(?:your\s+own|any))\b",
+        instructions,
+        flags=re.IGNORECASE,
+    )
+    if (
+        personal_choice
+        and isinstance(tests, list)
+        and any(isinstance(case, dict) and case.get("type", "output") == "output"
+                for case in tests)
+    ):
+        raise ExerciseValidationError(
+            "The instructions allow student-chosen values, but the test requires fixed output."
+        )
+
     # Personal-value grading only checks literal assignments and direct prints.
     # A conversion or calculation question needs a different grading contract.
     if isinstance(tests, list) and len(tests) == 1 and isinstance(tests[0], dict):
-        if tests[0].get("type") == "variable_print_types":
+        if tests[0].get("type") in ("variable_print_types", "variable_print_template"):
             import re
             instructions = exercise.get("instructions", "")
             operations = r"\b(convert|conversion|calculate|compute|multiply|divide|add|subtract|sum|average|plus|minus|increment|decrement)\b|[+*/%]"
