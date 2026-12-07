@@ -63,3 +63,32 @@ class LessonGenerationContextTests(SimpleTestCase):
         self.assertIn("Searching lists", prompt)
         self.assertIn("independent multi-step", prompt)
         self.assertIn("even when the material is empty", prompt)
+
+
+class LessonGenerationContractTests(SimpleTestCase):
+    @patch("learning.models.LessonPage.objects.filter")
+    @patch("learning.exercise_generator.OpenAI")
+    def test_function_questions_are_supported(self, mock_openai, mock_pages):
+        import json
+        mock_pages.return_value.prefetch_related.return_value.order_by.return_value = []
+        lesson = SimpleNamespace(
+            chapter=SimpleNamespace(title="Python Basics"), title="Working with Variables",
+            introduction="", explanation="", example_code="",
+        )
+        question = {
+            "title": "Total cost", "instructions": "Define total(price, quantity) returning price times quantity.",
+            "starter_code": "", "reference_solution": "def total(price, quantity):\n    return price * quantity",
+            "hints": ["Use variables", "Multiply inputs", "Return price * quantity"],
+            "test_cases": [
+                {"type": "function", "function_name": "total", "args": [5, 4], "expected": 20},
+                {"type": "function", "function_name": "total", "args": [2, 3], "expected": 6},
+                {"type": "function", "function_name": "total", "args": [0, 9], "expected": 0},
+            ],
+        }
+        mock_openai.return_value.chat.completions.create.return_value.choices[0].message.content = json.dumps({"exercises": [question]})
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}):
+            result = generate_lesson_exercises(lesson, 2, count=1)
+        self.assertEqual(result[0]["test_cases"], question["test_cases"])
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+        self.assertNotIn("Each required_concepts item must contain exactly type and name", prompt)
+        self.assertIn("3 to 6 distinct", prompt)
