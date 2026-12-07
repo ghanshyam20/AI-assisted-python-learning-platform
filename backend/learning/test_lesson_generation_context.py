@@ -98,3 +98,50 @@ class LessonGenerationContractTests(SimpleTestCase):
             mock_openai.return_value.chat.completions.create.call_args.kwargs["max_completion_tokens"],
             2200,
         )
+
+
+class StrictLessonGradingContractTests(SimpleTestCase):
+    @patch("learning.models.LessonPage.objects.filter")
+    @patch("learning.exercise_generator.OpenAI")
+    def test_variables_lesson_rejects_output_only_ai_response(self, mock_openai, mock_pages):
+        import json
+        mock_pages.return_value.prefetch_related.return_value.order_by.return_value = []
+        lesson = SimpleNamespace(
+            chapter=SimpleNamespace(title="Python Basics"),
+            title="Working with Variables and Data Types",
+            introduction="", explanation="", example_code="",
+        )
+        question = {
+            "title": "Student profile", "instructions": "Calculate a student score.",
+            "starter_code": "", "reference_solution": "print(40)",
+            "test_cases": [{"type": "output", "expected_output": "40\n", "required_concepts": []}],
+            "hints": ["Think", "Plan", "Print"],
+        }
+        mock_openai.return_value.chat.completions.create.return_value.choices[0].message.content = json.dumps({"exercises": [question]})
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}):
+            with self.assertRaisesRegex(ExerciseGenerationError, "parameterized function"):
+                generate_lesson_exercises(lesson, 1, count=1)
+        prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs["messages"][1]["content"]
+        self.assertIn("FUNCTION TESTS ONLY", prompt)
+        self.assertIn("3 to 6 distinct", prompt)
+
+    @patch("learning.models.LessonPage.objects.filter")
+    @patch("learning.exercise_generator.OpenAI")
+    def test_invalid_ai_concept_schema_rejected_before_save(self, mock_openai, mock_pages):
+        import json
+        mock_pages.return_value.prefetch_related.return_value.order_by.return_value = []
+        lesson = SimpleNamespace(
+            chapter=SimpleNamespace(title="Python Basics"),
+            title="Working with Variables and Data Types",
+            introduction="", explanation="", example_code="",
+        )
+        question = {
+            "title": "Student profile", "instructions": "Calculate a student score.",
+            "starter_code": "", "reference_solution": "print(40)",
+            "test_cases": [{"type": "output", "expected_output": "40\n", "required_concepts": {"function_call": "print"}}],
+            "hints": ["Think", "Plan", "Print"],
+        }
+        mock_openai.return_value.chat.completions.create.return_value.choices[0].message.content = json.dumps({"exercises": [question]})
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}):
+            with self.assertRaisesRegex(ExerciseGenerationError, "required_concepts"):
+                generate_lesson_exercises(lesson, 1, count=1)

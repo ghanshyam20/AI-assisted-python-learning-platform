@@ -181,111 +181,62 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
     if slot not in slot_goals:
         raise ExerciseGenerationError("Invalid lesson exercise slot.")
 
+    # The grading engine can verify function behavior across different inputs.
+    # Keep the generation contract narrow instead of asking the model to invent
+    # AST concept rules that cannot express multi-step or alternative solutions.
+    print_lesson = bool(re.search(
+        r"\b(print|printing|hello world|console output)\b",
+        lesson.title, flags=re.IGNORECASE,
+    ))
+    contract = (
+        "Use a single output test only for a literal print task. "
+        "Use type=output, expected_output (string), and required_concepts as a JSON ARRAY. "
+        "Each required_concepts item must use only these supported shapes: "
+        "{type: variable_value, name: identifier, value: literal}, "
+        "{type: print_variable, name: identifier}, or "
+        "{type: variable_assignment, name: identifier}. "
+        "At most five checks. Do not generate arithmetic or conversions. "
+        "The instructions must specify every fixed value exactly."
+        if print_lesson else
+        "MANDATORY: use FUNCTION TESTS ONLY, including for slot 1 and variables. "
+        "Every test_cases item must have EXACTLY these keys: "
+        "type (the literal string function), function_name (string), "
+        "args (JSON ARRAY), expected (JSON value). "
+        "Use 3 to 6 distinct input arrays. Every case must use the SAME "
+        "function_name, matching the function defined in reference_solution. "
+        "No required_concepts, expected_output, required_calls or expected_type. "
+        "Do not generate print-only scripts or parameterless functions. "
+        "The function must accept meaningful parameters and RETURN the result. "
+        "Include an edge case. Do not use input(), packages, files or randomness. "
+        "Do not instruct students to write test cases; the platform provides the tests. "
+        "For a variable/data-types lesson, make the function use assignment, "
+        "types or conversion in a topic-appropriate way; keep it beginner-friendly. "
+        "For an exception-handling lesson, use a function that catches a runtime "
+        "exception and returns a deterministic result."
+    )
     prompt = (
-        f"Create exactly {count} Python exercises for slot {slot} of 6.\n"
-        f"Learning goal: {slot_goals[slot]}\n"
-        "The chapter and lesson titles define the subject of every exercise.\n"
-        "Every exercise must directly practice the named lesson topic.\n"
-        "Do not replace the lesson topic with general Python basics.\n"
-        "The chapter and lesson TITLES define the topic even when the material is empty, vague, incomplete or unrelated.\n"
-        "When useful published content exists, use it to refine the topic and examples; do not copy it verbatim.\n"
-        "Every question must test the learning goal.\n"
-        "Variants within a slot must share the same concept but use different problem scenarios and data.\n"
-        "Progress difficulty from simple (slot 1) to multi-step (slot 6), appropriate for the named lesson.\n"
-        "Do not default to printing a greeting, assigning a string, or generic Python basics unless that is explicitly the lesson topic.\n"
-        "Each slot must assess a distinct skill, algorithm, operation, constraint or reasoning pattern.\n"
-        "Use function tests for multi-step calculations even in early slots; "
-        "the function should be beginner-friendly when the lesson is beginner-level.\n"
-        "Every question must have objectively verifiable requirements.\n"
-        "For questions where students choose their own literal variable values, "
-        "use type variable_print_types with variables in the required print order. "
-        "If the task also requires fixed printed text, use type variable_print_template "
-        "with variables and lines in exact print order. "
-        "Each line must be either {\"text\": \"fixed text\"} or "
-        "{\"variable\": \"name\"}. "
-        "Each variable needs a name and a type: str, int or float. "
-        "Require exactly one print(variable) per variable.\n"
-        "Use variable_print_types or variable_print_template ONLY for simple literal "
-        "assignments and direct print(variable) or print(\"fixed text\") calls. "
-        "Never ask for conversion, arithmetic, concatenation, or calculations in this mode.\n"
-        "For conversion questions, use fixed input values and exact output. "
-        "Add a matching int_conversion, float_conversion or str_conversion "
-        "required_concepts rule for the converted variable. "
-        "The reference solution must assign the conversion result to that variable "
-        "and print it.\n"
-        "If a question is about catching a conversion error instead, "
-        "do not require a successful conversion. "
-        "Use an output test with the exact error message.\n"
-        "Otherwise specify exact values in the instructions and use output tests.\n"
-        "Do not use input(), files, external packages or randomness.\n"
-        f"Return a JSON object with an exercises array containing exactly {count} objects.\n"
-        "Each object must contain: title, instructions, starter_code, "
-        "reference_solution, test_cases and hints.\n"
-        "For literal assignments and simple direct printing, use one output or variable-print test.\n"
-        "For arithmetic, multi-step calculations, loops, branching, and algorithms, "
-        "prefer a named function with 3 to 6 distinct input/output tests. "
-        "State the exact function signature in the instructions; use type=function, "
-        "function_name, args (JSON array), expected (JSON value). "
-        "All tests must use the same function and include edge cases. "
-        "Students may implement any correct algorithm.\n"
-        "For function tests, specify expected_type when the return type is required "
-        "(tuple, list, dict, str, int, float, bool, NoneType). "
-        "When instructions explicitly require int(), float(), str(), or type(), "
-        "include required_calls listing those names in every function test. "
-        "Every required conversion must affect the return value; never convert "
-        "a value and discard it.\n"
-        "For output tests include expected_output and required_concepts as a JSON ARRAY (never an object or a string).\n"
-        "Do not generate an output test for nested or multi-step arithmetic: "
-        "a single output cannot prove that the calculation is correct.\n"
-        "Each required_concepts item must be an OBJECT with type and name; include additional fields only for variable_value or binary_operation.\n"
-        "Supported types: variable_assignment, int_conversion, float_conversion, "
-        "str_conversion, variable_value, binary_operation, print_variable. "
-        "variable_value requires type, name, value (literal string, number or boolean). "
-        "binary_operation requires type, name (result variable), operator "
-        "(add, subtract, multiply, divide, floor_divide, modulo), and operands "
-        "(exactly two variable names). print_variable requires type and name. "
-        "For specified literal assignments, include variable_value and print_variable. "
-        "Use binary_operation only for a SINGLE direct assignment of the form "
-        "result = left OP right (two variable names). For nested arithmetic, "
-        "multiple operations or alternative valid algorithms, use function tests. "
-        "Never use these checks for student-chosen personal values. "
-        "Keep required_concepts at most five items. Never invent types such as function_call, loop, return_value, variable_type, or arithmetic_operation.\n"
-        "Use required_concepts: [] when no supported concept applies.\n"
-        "For try/except questions, use deterministic output tests.\n"
-        "For personal-value questions use type variable_print_types or variable_print_template; "
-        "do not include a fixed expected_output.\n"
-        "The expected_output must exactly match what the reference_solution prints.\n"
-        "If required_concepts includes variable_assignment, the reference_solution "
-        "must assign that exact variable name and use it inside print().\n"
-        "Never print a hardcoded value instead of the required variable.\n"
-        "Check each reference_solution against its expected_output before responding.\n"
-        "For every question, calculate the expected results independently from "
-        "the instructions and compare them to the reference solution. "
-        "Check every function test, not only the first.\n"
-        "Do not create questions about SyntaxError caused by invalid source syntax "
-        "inside try blocks. Use catchable runtime exceptions instead.\n"
-        "Prefer a clear, verifiable task with the complexity appropriate to the slot.\n"
-        "Example for student-chosen values: ask students to assign their "
-        "own city to a string variable named city and print(city). "
-        "Use test_cases: "
-        '[{"type": "variable_print_types", '
-        '"variables": [{"name": "city", "type": "str"}]}].\\n'
-        "Example for fixed output: ask students to assign the exact string "
-        "Helsinki to city and print(city). "
-        "Use test_cases: "
-        '[{"type": "output", "expected_output": "Helsinki\\\\n", '
-        '"required_concepts": [{"type": "variable_assignment", '
-        '"name": "city"}]}].\\n'
-        "Never use fixed expected_output for student-chosen values.\\n"
-        "Do not invent unsupported concept types.\n"
-        "Keep starter_code empty or use a short comment only.\n"
-        "Never put the reference solution inside starter_code.\n"
-        "hints must contain exactly three progressive strings.\n"
-        "The third hint should explain the full solution.\n"
-        "Do not reveal the solution in the instructions. Do not instruct students to write test cases; the platform provides the tests.\n\n"
+        f"Create exactly {count} original Python coding exercise(s) for slot {slot} of 6.\n"
+        f"Goal: {slot_goals[slot]}\n"
+        "Every exercise must directly practice the named lesson topic. "
+        "Do not replace the lesson topic with general Python basics. "
+        "The chapter and lesson titles remain authoritative even when the material is empty. "
+        "For slot 6, create an independent multi-step challenge; for slot 1, keep it simple. "
+        "Avoid repeating previously generated exercises.\n"
+        f"GRADING CONTRACT: {contract}\n"
+        "Return one JSON object with an exercises array of the requested length. "
+        "Each exercise MUST contain title, instructions, starter_code, "
+        "reference_solution, test_cases and hints (exactly 3 strings). "
+        "Instructions must state the exact function signature and behavior, "
+        "including the return type when relevant. Reference solution MUST pass "
+        "every test. Compute expected values from the actual reference solution, "
+        "not by guessing. No answer in starter_code.\n"
+        "Example function test_cases: "
+        '[{"type":"function","function_name":"total_cost","args":[5,2],"expected":10},'
+        '{"type":"function","function_name":"total_cost","args":[3,4],"expected":12},'
+        '{"type":"function","function_name":"total_cost","args":[0,7],"expected":0}].\n'
         f"AUTHORITATIVE CHAPTER: {lesson.chapter.title}\n"
         f"AUTHORITATIVE LESSON: {lesson.title}\n"
-        f"OPTIONAL PUBLISHED MATERIAL (may be empty or unrelated):\n{lesson_context}"
+        f"OPTIONAL PUBLISHED MATERIAL:\n{lesson_context[:5000]}"
     )
 
 
@@ -344,6 +295,15 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
                     ) from error
                 if mode not in ("output", "variable_print_types", "variable_print_template", "function"):
                     raise ExerciseGenerationError("Unsupported grading mode.")
+                if not print_lesson and mode != "function":
+                    raise ExerciseGenerationError(
+                        "This lesson requires a parameterized function with 3-6 distinct "
+                        "input/output tests; do not generate output or concept checks."
+                    )
+                if print_lesson and mode != "output":
+                    raise ExerciseGenerationError(
+                        "This printing lesson requires a single literal output test."
+                    )
                 if mode == "function":
                     if not 3 <= len(tests) <= 6:
                         raise ExerciseGenerationError("Function questions require 3 to 6 tests.")
