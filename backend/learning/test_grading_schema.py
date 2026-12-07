@@ -115,3 +115,23 @@ class StructuredConceptSchemaTests(SimpleTestCase):
         case["required_calls"] = ["eval"]
         with self.assertRaises(InvalidGradingSchema):
             validate_test_cases([case])
+
+
+class UnsupportedGeneratedConceptTests(SimpleTestCase):
+    def test_error_identifies_unsupported_ai_concept(self):
+        cases = [{
+            "type": "output",
+            "expected_output": "5\n",
+            "required_concepts": [{"type": "arithmetic_operation", "name": "total"}],
+        }]
+        with self.assertRaisesRegex(InvalidGradingSchema, "arithmetic_operation"):
+            validate_test_cases(cases)
+
+    def test_rejects_object_instead_of_concept_list(self):
+        cases = [{
+            "type": "output",
+            "expected_output": "5\n",
+            "required_concepts": {"type": "variable_assignment", "name": "total"},
+        }]
+        with self.assertRaisesRegex(InvalidGradingSchema, "array"):
+            validate_test_cases(cases)

@@ -92,3 +92,9 @@ class LessonGenerationContractTests(SimpleTestCase):
         prompt = mock_openai.return_value.chat.completions.create.call_args.kwargs["messages"][1]["content"]
         self.assertNotIn("Each required_concepts item must contain exactly type and name", prompt)
         self.assertIn("3 to 6 distinct", prompt)
+        self.assertIn("JSON ARRAY", prompt)
+        self.assertIn("Do not instruct students to write test cases", prompt)
+        self.assertEqual(
+            mock_openai.return_value.chat.completions.create.call_args.kwargs["max_completion_tokens"],
+            2200,
+        )
