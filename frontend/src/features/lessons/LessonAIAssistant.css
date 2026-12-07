@@ -934,8 +934,30 @@
 }
 
 .pylearn-ai:has(.pylearn-ai__tutor-compose) .pylearn-ai__bubble--user {
-  background: #dceaff;
-  border-color: #a9c5f8;
+  background: #2456d8;
+  border-color: #1745b4;
+  color: #ffffff;
+  min-width: 90px;
+  max-width: min(76%, 620px);
+  box-sizing: border-box;
+}
+
+.pylearn-ai:has(.pylearn-ai__tutor-compose) .pylearn-ai__bubble--user strong,
+.pylearn-ai:has(.pylearn-ai__tutor-compose) .pylearn-ai__bubble--user p {
+  color: #ffffff;
+}
+
+.pylearn-ai:has(.pylearn-ai__tutor-compose) .pylearn-ai__bubble--assistant {
+  background: #ffffff;
+  color: #17243b;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #2456d8;
+  max-width: min(88%, 780px);
+}
+
+.pylearn-ai:has(.pylearn-ai__tutor-compose) .pylearn-ai__chat {
+  background: #f1f5f9;
+  border-color: #d5deeb;
 }
 
 @media (max-width: 620px) {
