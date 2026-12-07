@@ -57,7 +57,7 @@ class LessonSubmissionTests(TestCase):
             instructions="Print the number 10.",
             starter_code="",
             reference_solution="print(10)",
-            test_cases=[{"expected_output": "10"}],
+            test_cases=[{"type": "output", "expected_output": "10"}],
             hints=["Small clue", "Use print()", "print(10)"],
         )
 
@@ -65,6 +65,48 @@ class LessonSubmissionTests(TestCase):
             "lesson-exercise-submit",
             kwargs={"slug": self.lesson.slug, "slot": 1},
         )
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_check_correct_answer_does_not_change_progress(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "10\n"}
+
+        url = reverse(
+            "lesson-exercise-check",
+            kwargs={"slug": self.lesson.slug, "slot": 1},
+        )
+
+        response = self.client.post(url, {"code": "print(10)"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["passed"])
+        self.assertEqual(ExerciseAttempt.objects.count(), 0)
+        self.assertFalse(StudentProgress.objects.filter(
+            student=self.student,
+        ).exists())
+
+        self.progress.refresh_from_db()
+        self.assertIsNone(self.progress.completed_at)
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_check_wrong_answer_does_not_change_progress(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "9\\n"}
+
+        url = reverse(
+            "lesson-exercise-check",
+            kwargs={"slug": self.lesson.slug, "slot": 1},
+        )
+
+        response = self.client.post(url, {"code": "print(9)"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["passed"])
+        self.assertEqual(ExerciseAttempt.objects.count(), 0)
+        self.assertFalse(StudentProgress.objects.filter(
+            student=self.student,
+        ).exists())
+
+        self.progress.refresh_from_db()
+        self.assertIsNone(self.progress.completed_at)
 
     @patch("learning.assessment_grader.execute_python")
     def test_wrong_answer_does_not_award_xp(self, execute):

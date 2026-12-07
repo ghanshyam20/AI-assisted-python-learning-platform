@@ -82,6 +82,11 @@ export function LessonPage() {
   const [saveStatus, setSaveStatus] = useState('')
   const [revealingHint, setRevealingHint] = useState(false)
   const [revealedHints, setRevealedHints] = useState<LessonExerciseHint[]>([])
+  const [checkingAnswer, setCheckingAnswer] = useState(false)
+  const [checkResult, setCheckResult] = useState<{ passed: boolean; message: string } | null>(null)
+  const [checkedCode, setCheckedCode] = useState<string | null>(null)
+  const checkedExerciseId = useRef<number | null>(null)
+  const checkVersion = useRef(0)
   const [submittingAnswer, setSubmittingAnswer] = useState(false)
   const [submissionResult, setSubmissionResult] = useState<LessonExerciseSubmission | null>(null)
   const [loadingNextExercise, setLoadingNextExercise] = useState(false)
@@ -94,6 +99,13 @@ export function LessonPage() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const exerciseRef = useRef<LessonExercise | null>(null)
+  useEffect(() => {
+    checkVersion.current += 1
+    checkedExerciseId.current = null
+    setCheckedCode(null)
+    setCheckResult(null)
+  }, [generatedExercise?.id, generatedExercise?.variant_number, slug])
+
   const slugRef = useRef(slug)
   slugRef.current = slug
 
@@ -233,6 +245,7 @@ export function LessonPage() {
 
   async function handleGenerateLessonExercise() {
     if (generatingExercise || switchingVariant || !slug) return
+    invalidateAnswerCheck()
     setGeneratingExercise(true)
     setExerciseError('')
     try {
@@ -311,7 +324,18 @@ export function LessonPage() {
     })
   }
 
+  function invalidateAnswerCheck() {
+    checkVersion.current += 1
+    checkedExerciseId.current = null
+    setCheckedCode(null)
+    setCheckResult(null)
+  }
+
   function handleExerciseCodeChange(updatedCode: string) {
+    checkVersion.current += 1
+    checkedExerciseId.current = null
+    setCheckedCode(null)
+    setCheckResult(null)
     if (exerciseRef.current?.completed) return
     // Keep the latest editor text independently of the autosave queue.
     latestEditorCode.current = updatedCode
@@ -327,9 +351,59 @@ export function LessonPage() {
     }, 1000)
   }
 
+  async function handleCheckAnswer() {
+    if (!slug || !generatedExercise || generatedExercise.completed) return
+    if (checkingAnswer || submittingAnswer || switchingVariant || revealingHint || loadingNextExercise) return
+
+    const codeToCheck = latestEditorCode.current ??
+      generatedExercise.saved_code ??
+      generatedExercise.starter_code
+
+    const version = ++checkVersion.current
+    const exerciseId = generatedExercise.id
+
+    setCheckingAnswer(true)
+    setCheckResult(null)
+    setCheckedCode(null)
+    checkedExerciseId.current = null
+    setExerciseError('')
+
+    try {
+      const result = await lessonExerciseApi.checkAnswer(
+        slug,
+        generatedExercise.slot,
+        codeToCheck,
+      )
+
+      if (version !== checkVersion.current || exerciseRef.current?.id !== exerciseId) return
+
+      setCheckResult(result)
+      if (result.passed) {
+        checkedExerciseId.current = exerciseId
+        setCheckedCode(codeToCheck)
+      }
+    } catch (error) {
+      if (version !== checkVersion.current) return
+      setExerciseError(error instanceof Error ? error.message : 'Unable to check your answer.')
+    } finally {
+      if (version === checkVersion.current) {
+        setCheckingAnswer(false)
+      }
+    }
+  }
+
   async function handleSubmitAnswer() {
     if (!slug || !generatedExercise || submittingAnswer || switchingVariant) return
     if (generatedExercise.completed || revealingHint || loadingNextExercise) return
+
+    const currentCode = latestEditorCode.current ??
+      generatedExercise.saved_code ??
+      generatedExercise.starter_code
+
+    if (checkedExerciseId.current !== generatedExercise.id || checkedCode !== currentCode) {
+      setExerciseError('Check your current answer before submitting.')
+      return
+    }
 
     setSubmittingAnswer(true)
     setExerciseError('')
@@ -380,6 +454,7 @@ export function LessonPage() {
   }
 
   async function handlePracticeAgain() {
+    invalidateAnswerCheck()
     if (!slug || loadingNextExercise || !exerciseHistory?.all_completed) return
     setLoadingNextExercise(true)
     setExerciseError('')
@@ -404,6 +479,7 @@ export function LessonPage() {
   }
 
   async function handleNextExercise() {
+    invalidateAnswerCheck()
     if (!slug || !generatedExercise || loadingNextExercise) return
     if (!generatedExercise.completed || generatedExercise.slot >= 6) return
 
@@ -465,6 +541,7 @@ export function LessonPage() {
   }
 
   async function handleSwitchVariant(variant: number) {
+    invalidateAnswerCheck()
     if (!slug || !generatedExercise || switchingVariant || generatingExercise) return
     if (generatedExercise.completed || variant === generatedExercise.variant_number) return
 
@@ -699,20 +776,33 @@ export function LessonPage() {
                 initialCode={generatedExercise.saved_code || generatedExercise.starter_code || '# Write your solution here\n'}
                 onCodeChange={handleExerciseCodeChange}
                 submitAction={!generatedExercise.completed && (
-                  <button
-                    type="button"
-                    className="python-workspace__submit"
-                    onClick={() => void handleSubmitAnswer()}
-                    disabled={
-                      submittingAnswer ||
-                      switchingVariant ||
-                      revealingHint ||
-                      generatingExercise ||
-                      loadingNextExercise
-                    }
-                  >
-                    {submittingAnswer ? 'Checking answer...' : 'Check & Submit Answer'}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="python-workspace__submit"
+                      onClick={() => void handleCheckAnswer()}
+                      disabled={checkingAnswer || submittingAnswer || switchingVariant || revealingHint || generatingExercise || loadingNextExercise}
+                    >
+                      {checkingAnswer ? 'Checking...' : 'Check Answer'}
+                    </button>
+                    <button
+                      type="button"
+                      className="python-workspace__submit"
+                      onClick={() => void handleSubmitAnswer()}
+                      disabled={
+                        checkingAnswer ||
+                        submittingAnswer ||
+                        switchingVariant ||
+                        revealingHint ||
+                        generatingExercise ||
+                        loadingNextExercise ||
+                        checkedExerciseId.current !== generatedExercise.id ||
+                        checkedCode !== (latestEditorCode.current ?? generatedExercise.saved_code ?? generatedExercise.starter_code)
+                      }
+                    >
+                      {submittingAnswer ? 'Submitting...' : 'Submit Answer'}
+                    </button>
+                  </>
                 )}
                 hintAction={!generatedExercise.completed && (
                   <button
@@ -746,6 +836,20 @@ export function LessonPage() {
               >
                 <div style={{ marginBottom: 20 }}>
 
+                  {checkResult && !generatedExercise.completed && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={checkResult.passed
+                        ? 'lesson-page__submission-result lesson-page__submission-result--passed'
+                        : 'lesson-page__submission-result lesson-page__submission-result--failed'}
+                      style={{ marginBottom: 12 }}
+                    >
+                      <strong>{checkResult.passed ? 'Answer verified' : 'Not correct yet'}</strong>
+                      <p>{checkResult.message}</p>
+                      {checkResult.passed && <p>No XP awarded yet. Submit your answer to complete the exercise.</p>}
+                    </div>
+                  )}
                   {submissionResult && (
                     <div role="status" aria-live="polite" className={submissionResult.passed ? 'lesson-page__submission-result lesson-page__submission-result--passed' : 'lesson-page__submission-result lesson-page__submission-result--failed'}>
                       <strong>

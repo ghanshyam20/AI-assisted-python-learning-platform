@@ -1,4 +1,4 @@
-from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHistoryView
+from .lesson_submission_views import LessonExerciseSubmitView, LessonExerciseHistoryView, LessonExerciseCheckView
 from .lesson_exercise_views import LessonExercisePoolView, LessonPracticeAgainView, LessonExerciseVariantView, LessonExerciseCodeView, LessonExerciseHintView
 from .lesson_ai_views import LessonAIView
 from .lesson_quiz_views import LessonQuizView, LessonQuizAnswerView, LessonQuizHistoryView
@@ -22,6 +22,11 @@ urlpatterns = [
         "lessons/<slug:slug>/exercises/history/",
         LessonExerciseHistoryView.as_view(),
         name="lesson-exercise-history",
+    ),
+    path(
+        "lessons/<slug:slug>/exercises/<int:slot>/check/",
+        LessonExerciseCheckView.as_view(),
+        name="lesson-exercise-check",
     ),
     path(
         "lessons/<slug:slug>/exercises/<int:slot>/submit/",

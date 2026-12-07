@@ -73,6 +73,11 @@ export type LessonExerciseHint = {
   max_points: number
 }
 
+export type LessonExerciseCheck = {
+  passed: boolean
+  message: string
+}
+
 export type LessonExerciseSubmission = {
   passed: boolean
   feedback: string
@@ -164,6 +169,16 @@ export const lessonExerciseApi = {
 
   // Only the server grades answers and awards XP. Running code locally
   // is for practice and must never count as a successful submission.
+  checkAnswer: (
+    slug: string,
+    slot: number,
+    code: string,
+  ): Promise<LessonExerciseCheck> =>
+    postLessonExercise<LessonExerciseCheck>(
+      `lessons/${encodeURIComponent(slug)}/exercises/${slot}/check/`,
+      { code },
+    ),
+
   submitAnswer: (
     slug: string,
     slot: number,
