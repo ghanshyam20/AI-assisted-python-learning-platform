@@ -35,14 +35,26 @@ def validate_test_cases(test_cases):
             for concept in concepts:
                 if not isinstance(concept, dict):
                     raise InvalidGradingSchema("Invalid concept definition.")
-                if set(concept) != {"type", "name"}:
-                    raise InvalidGradingSchema("Unsupported concept fields.")
-                if concept["type"] not in ("variable_assignment", "int_conversion", "float_conversion", "str_conversion"):
-                    raise InvalidGradingSchema("Unsupported Python concept.")
-
-                name = concept["name"]
+                kind = concept.get("type")
+                name = concept.get("name")
                 if not isinstance(name, str) or not name.isidentifier():
                     raise InvalidGradingSchema("Invalid variable name.")
+                if kind in ("variable_assignment", "int_conversion", "float_conversion", "str_conversion", "print_variable"):
+                    if set(concept) != {"type", "name"}:
+                        raise InvalidGradingSchema("Unsupported concept fields.")
+                elif kind == "variable_value":
+                    if set(concept) != {"type", "name", "value"} or type(concept["value"]) not in (str, int, float, bool):
+                        raise InvalidGradingSchema("Invalid required variable value.")
+                elif kind == "binary_operation":
+                    if set(concept) != {"type", "name", "operator", "operands"}:
+                        raise InvalidGradingSchema("Invalid operation fields.")
+                    if concept["operator"] not in ("add", "subtract", "multiply", "divide", "floor_divide", "modulo"):
+                        raise InvalidGradingSchema("Unsupported operation.")
+                    operands = concept["operands"]
+                    if not isinstance(operands, list) or len(operands) != 2 or not all(isinstance(item, str) and item.isidentifier() for item in operands):
+                        raise InvalidGradingSchema("Invalid operation operands.")
+                else:
+                    raise InvalidGradingSchema("Unsupported Python concept.")
 
         elif mode == "variable_print_template":
             if len(test_cases) != 1:
