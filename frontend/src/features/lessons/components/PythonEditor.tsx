@@ -73,7 +73,14 @@ export function PythonEditor({ initialCode, onRun, onCodeChange, exerciseId, sub
         batched: (text: string) => stderr.push(text),
       })
 
-      await python.runPythonAsync(code)
+      // Run each program with fresh globals so previous exercises cannot
+      // overwrite names such as print, input, or student variables.
+      const globals = python.toPy({ __name__: '__main__' })
+      try {
+        await python.runPythonAsync(code, { globals })
+      } finally {
+        globals.destroy()
+      }
 
       const result = [...stdout, ...stderr].join('\n')
       const finalOutput = result || 'Program finished without output.'
