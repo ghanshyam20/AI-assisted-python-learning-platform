@@ -139,7 +139,7 @@ def create_lesson_question(student, lesson, slot, variant):
                         + "\nGenerate a new exercise whose reference solution "
                         "passes the specified grading requirements."
                     )
-                logger.info(
+                logger.warning(
                     "Exercise generation retry %s/3: lesson=%s slot=%s variant=%s reason=%s",
                     attempt + 1, lesson.pk, slot, variant, feedback,
                 )

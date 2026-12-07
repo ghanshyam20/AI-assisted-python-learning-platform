@@ -26,6 +26,37 @@ function getCsrfCookie(): string | null {
     : null
 }
 
+async function readApiResponse<T>(response: Response): Promise<T> {
+  const contentType = response.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    throw new Error(
+      response.status === 502 || response.status === 503 || response.status === 504
+        ? 'The exercise service is temporarily unavailable. Please try again.'
+        : `The server returned an unexpected response (${response.status}). Please try again.`,
+    )
+  }
+
+  let result: unknown
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The server returned an invalid response. Please try again.')
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof result === 'object' &&
+      result !== null &&
+      'detail' in result &&
+      typeof result.detail === 'string'
+        ? result.detail
+        : `Exercise request failed (${response.status}).`
+    throw new Error(message)
+  }
+
+  return result as T
+}
+
 async function postLessonExercise<T>(
   path: string,
   body: Record<string, unknown>,
@@ -50,21 +81,7 @@ async function postLessonExercise<T>(
     body: JSON.stringify(body),
   })
 
-  const result: unknown = await response.json()
-
-  if (!response.ok) {
-    const message =
-      typeof result === 'object' &&
-      result !== null &&
-      'detail' in result &&
-      typeof result.detail === 'string'
-        ? result.detail
-        : `Exercise request failed (${response.status}).`
-
-    throw new Error(message)
-  }
-
-  return result as T
+  return readApiResponse<T>(response)
 }
 
 export type LessonExerciseHint = {
@@ -126,11 +143,7 @@ async function getLessonExerciseHistory(
     { credentials: 'include' },
   )
 
-  if (!response.ok) {
-    throw new Error(`Could not load exercise history (${response.status}).`)
-  }
-
-  return (await response.json()) as LessonExerciseHistory
+  return readApiResponse<LessonExerciseHistory>(response)
 }
 
 export const lessonExerciseApi = {

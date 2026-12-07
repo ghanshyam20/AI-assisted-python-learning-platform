@@ -234,10 +234,10 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "include required_calls listing those names in every function test. "
         "Every required conversion must affect the return value; never convert "
         "a value and discard it.\n"
-        "For output tests include expected_output and required_concepts.\n"
+        "For output tests include expected_output and required_concepts as a JSON ARRAY (never an object or a string).\n"
         "Do not generate an output test for nested or multi-step arithmetic: "
         "a single output cannot prove that the calculation is correct.\n"
-        "Each required_concepts item must use only the fields supported by its type.\n"
+        "Each required_concepts item must be an OBJECT with type and name; include additional fields only for variable_value or binary_operation.\n"
         "Supported types: variable_assignment, int_conversion, float_conversion, "
         "str_conversion, variable_value, binary_operation, print_variable. "
         "variable_value requires type, name, value (literal string, number or boolean). "
@@ -249,7 +249,7 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "result = left OP right (two variable names). For nested arithmetic, "
         "multiple operations or alternative valid algorithms, use function tests. "
         "Never use these checks for student-chosen personal values. "
-        "Keep required_concepts at most five items.\n"
+        "Keep required_concepts at most five items. Never invent types such as function_call, loop, return_value, variable_type, or arithmetic_operation.\n"
         "Use required_concepts: [] when no supported concept applies.\n"
         "For try/except questions, use deterministic output tests.\n"
         "For personal-value questions use type variable_print_types or variable_print_template; "
@@ -282,7 +282,7 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "Never put the reference solution inside starter_code.\n"
         "hints must contain exactly three progressive strings.\n"
         "The third hint should explain the full solution.\n"
-        "Do not reveal the solution in the instructions.\n\n"
+        "Do not reveal the solution in the instructions. Do not instruct students to write test cases; the platform provides the tests.\n\n"
         f"AUTHORITATIVE CHAPTER: {lesson.chapter.title}\n"
         f"AUTHORITATIVE LESSON: {lesson.title}\n"
         f"OPTIONAL PUBLISHED MATERIAL (may be empty or unrelated):\n{lesson_context}"
@@ -309,7 +309,7 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
                 {"role": "user", "content": prompt},
             ],
             response_format={"type": "json_object"},
-            max_completion_tokens=1200 if count == 1 else 3500,
+            max_completion_tokens=2200 if count == 1 else 3500,
         )
 
         content = response.choices[0].message.content
@@ -338,7 +338,10 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
                 try:
                     mode = validate_test_cases(tests)
                 except InvalidGradingSchema as error:
-                    raise ExerciseGenerationError(f"Invalid test cases: {error}") from error
+                    raise ExerciseGenerationError(
+                        f"Invalid test cases: {error}. Rewrite test_cases using the supported schema; "
+                        "for multi-step or function tasks use 3-6 function tests instead of unsupported required_concepts."
+                    ) from error
                 if mode not in ("output", "variable_print_types", "variable_print_template", "function"):
                     raise ExerciseGenerationError("Unsupported grading mode.")
                 if mode == "function":

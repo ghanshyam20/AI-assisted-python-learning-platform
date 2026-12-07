@@ -30,7 +30,7 @@ def validate_test_cases(test_cases):
             # Accept only concept checks that our grader can enforce.
             concepts = case.get("required_concepts", [])
             if not isinstance(concepts, list) or len(concepts) > 5:
-                raise InvalidGradingSchema("Invalid required concepts.")
+                raise InvalidGradingSchema("required_concepts must be an array of at most five supported checks.")
 
             for concept in concepts:
                 if not isinstance(concept, dict):
@@ -54,7 +54,7 @@ def validate_test_cases(test_cases):
                     if not isinstance(operands, list) or len(operands) != 2 or not all(isinstance(item, str) and item.isidentifier() for item in operands):
                         raise InvalidGradingSchema("Invalid operation operands.")
                 else:
-                    raise InvalidGradingSchema("Unsupported Python concept.")
+                    raise InvalidGradingSchema(f"Unsupported Python concept {kind!r}; use only variable_assignment, int_conversion, float_conversion, str_conversion, variable_value, binary_operation or print_variable.")
 
         elif mode == "variable_print_template":
             if len(test_cases) != 1:
