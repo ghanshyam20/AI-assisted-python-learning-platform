@@ -173,7 +173,27 @@ export function LessonAIAssistant({
       : 'Personalized assistance for this lesson page'}</p></div></div>
     <div className="pylearn-ai__grid">{actions.map(item => {
       const Icon = item.icon
-      return <button key={item.id} type="button" className={`pylearn-ai__action ${action === item.id ? 'is-active' : ''}`} onClick={() => { setAction(item.id); setAnswer(''); setError('') }} aria-pressed={action === item.id}>
+      return <button key={item.id} type="button" className={`pylearn-ai__action ${action === item.id ? 'is-active' : ''}`} onClick={() => {
+        if (loading) return
+
+        // Tutor needs a question; code tools need Python code.
+        // Quiz already starts when its panel is selected.
+        const needsInput =
+          item.id === 'tutor' ||
+          item.id === 'quiz' ||
+          ((item.id === 'debug' || item.id === 'explain_code') &&
+            !(exerciseId ? currentCode : code)?.trim())
+
+        if (needsInput) {
+          setAction(item.id)
+          setAnswer('')
+          setError('')
+          return
+        }
+
+        // Reuse the same working action as the Run button.
+        void run(item.id)
+      }} aria-pressed={action === item.id}>
         <span className="pylearn-ai__action-icon"><Icon size={20} strokeWidth={2}/></span>
         <span className="pylearn-ai__action-copy"><strong>{item.title}</strong><small>{item.description}</small></span>
         <span className="pylearn-ai__action-arrow" aria-hidden="true">›</span>
