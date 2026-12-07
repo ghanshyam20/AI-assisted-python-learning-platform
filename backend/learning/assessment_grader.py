@@ -71,6 +71,57 @@ def check_required_concepts(code, concepts):
             if not printed:
                 return False
 
+        elif concept.get("type") == "variable_value":
+            name = concept["name"]
+            expected = concept["value"]
+            assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                           and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                           and node.targets[0].id == name]
+            if len(assignments) != 1:
+                return False
+            try:
+                actual = ast.literal_eval(assignments[0].value)
+            except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                return False
+            if type(actual) is not type(expected) or actual != expected:
+                return False
+
+        elif concept.get("type") == "binary_operation":
+            name = concept["name"]
+            operands = concept["operands"]
+            op_types = {"add": ast.Add, "subtract": ast.Sub, "multiply": ast.Mult,
+                        "divide": ast.Div, "floor_divide": ast.FloorDiv, "modulo": ast.Mod}
+            assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                           and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                           and node.targets[0].id == name]
+            if len(assignments) != 1:
+                return False
+            expression = assignments[0].value
+            if not isinstance(expression, ast.BinOp) or not isinstance(expression.op, op_types[concept["operator"]]):
+                return False
+            if not isinstance(expression.left, ast.Name) or not isinstance(expression.right, ast.Name):
+                return False
+            actual = [expression.left.id, expression.right.id]
+            if concept["operator"] in ("add", "multiply"):
+                if sorted(actual) != sorted(operands):
+                    return False
+            elif actual != operands:
+                return False
+
+        elif concept.get("type") == "print_variable":
+            name = concept["name"]
+            if not any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "print"
+                and len(node.args) == 1
+                and not node.keywords
+                and isinstance(node.args[0], ast.Name)
+                and node.args[0].id == name
+                for node in ast.walk(tree)
+            ):
+                return False
+
         else:
             return False
 

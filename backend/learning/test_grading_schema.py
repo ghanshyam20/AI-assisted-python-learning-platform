@@ -90,3 +90,20 @@ class VariablePrintTemplateSchemaTests(SimpleTestCase):
         }]
         with self.assertRaises(InvalidGradingSchema):
             validate_test_cases(cases)
+
+
+class StructuredConceptSchemaTests(SimpleTestCase):
+    def test_structured_requirements_accepted(self):
+        cases = [{"expected_output": "20", "required_concepts": [
+            {"type": "variable_value", "name": "price", "value": 5},
+            {"type": "binary_operation", "name": "total", "operator": "multiply", "operands": ["price", "quantity"]},
+            {"type": "print_variable", "name": "total"},
+        ]}]
+        self.assertEqual(validate_test_cases(cases), "output")
+
+    def test_invalid_operation_rejected(self):
+        cases = [{"expected_output": "20", "required_concepts": [
+            {"type": "binary_operation", "name": "total", "operator": "execute", "operands": ["price", "quantity"]},
+        ]}]
+        with self.assertRaises(InvalidGradingSchema):
+            validate_test_cases(cases)

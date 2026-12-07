@@ -13,6 +13,28 @@ from .assessment_grader import (
 class AssessmentGraderTests(SimpleTestCase):
 
     @patch("learning.assessment_grader.execute_python")
+    def test_print_variable_requires_direct_print(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "20\n"}
+        cases = [{
+            "type": "output",
+            "expected_output": "20\n",
+            "required_concepts": [
+                {"type": "print_variable", "name": "total_cost"},
+            ],
+        }]
+
+        self.assertFalse(grade_lesson_code(
+            'total_cost = 20\nprint("Result:", total_cost)', cases
+        ))
+        self.assertFalse(grade_lesson_code(
+            'total_cost = 20\nprint(20)', cases
+        ))
+        self.assertTrue(grade_lesson_code(
+            'total_cost = 20\nprint(total_cost)', cases
+        ))
+
+
+    @patch("learning.assessment_grader.execute_python")
     def test_required_variable_must_be_used(self, execute):
         execute.return_value = {
             "status_id": 3,
@@ -422,3 +444,41 @@ def sum_even(numbers):
             )
         )
         self.assertEqual(execute.call_count, 2)
+
+
+class StructuredConceptRegressionTests(SimpleTestCase):
+    @patch("learning.assessment_grader.execute_python")
+    def test_wrong_values_and_hardcoded_total_rejected(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "Notebook\n20\n"}
+        cases = [{"type": "output", "expected_output": "Notebook\n20\n", "required_concepts": [
+            {"type": "variable_value", "name": "price", "value": 5},
+            {"type": "variable_value", "name": "quantity", "value": 4},
+            {"type": "binary_operation", "name": "total_cost", "operator": "multiply", "operands": ["price", "quantity"]},
+            {"type": "print_variable", "name": "total_cost"},
+        ]}]
+        wrong = 'price = 100\nquantity = 200\ntotal_cost = 0\nprint("Notebook")\nprint(20)'
+        self.assertFalse(grade_lesson_code(wrong, cases))
+        correct = 'price = 5\nquantity = 4\ntotal_cost = quantity * price\nprint("Notebook")\nprint(total_cost)'
+        self.assertTrue(grade_lesson_code(correct, cases))
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_hardcoded_addition_rejected(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "15\n"}
+        cases = [{"expected_output": "15\n", "required_concepts": [
+            {"type": "variable_value", "name": "a", "value": 10},
+            {"type": "variable_value", "name": "b", "value": 5},
+            {"type": "binary_operation", "name": "result", "operator": "add", "operands": ["a", "b"]},
+            {"type": "print_variable", "name": "result"},
+        ]}]
+        self.assertFalse(grade_lesson_code('print(15)', cases))
+        self.assertTrue(grade_lesson_code('a=10\nb=5\nresult=b+a\nprint(result)', cases))
+
+    @patch("learning.assessment_grader.execute_python")
+    def test_wrong_favorite_food_rejected(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": "pizza\n"}
+        cases = [{"expected_output": "pizza\n", "required_concepts": [
+            {"type": "variable_value", "name": "favorite_food", "value": "pizza"},
+            {"type": "print_variable", "name": "favorite_food"},
+        ]}]
+        self.assertFalse(grade_lesson_code("favorite_food='burger'\nprint('pizza')", cases))
+        self.assertTrue(grade_lesson_code("favorite_food='pizza'\nprint(favorite_food)", cases))
