@@ -110,7 +110,6 @@ class ContentManagementViewSet(viewsets.ModelViewSet):
         """
         protected_relations = {
             Chapter: ("lessons", "lessons"),
-            Lesson: ("pages", "pages"),
             LessonPage: ("blocks", "content blocks"),
         }
 

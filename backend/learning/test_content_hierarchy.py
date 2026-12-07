@@ -226,12 +226,15 @@ class ContentDeletionSafetyTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertTrue(Chapter.objects.filter(pk=self.chapter.pk).exists())
 
-    def test_cannot_delete_lesson_with_pages(self):
+    def test_can_delete_lesson_with_pages(self):
         response = self.client.delete(
             f"/api/learning/manage/lessons/{self.lesson.id}/"
         )
-        self.assertEqual(response.status_code, 400)
-        self.assertTrue(Lesson.objects.filter(pk=self.lesson.pk).exists())
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Lesson.objects.filter(pk=self.lesson.pk).exists())
+        self.assertFalse(LessonPage.objects.filter(pk=self.page.pk).exists())
+        self.assertFalse(PageBlock.objects.filter(pk=self.block.pk).exists())
+        self.assertTrue(Chapter.objects.filter(pk=self.chapter.pk).exists())
 
     def test_cannot_delete_page_with_blocks(self):
         response = self.client.delete(
