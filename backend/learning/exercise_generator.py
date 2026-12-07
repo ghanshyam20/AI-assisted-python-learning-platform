@@ -26,14 +26,16 @@ def generate_exercise(topic, difficulty):
         f"Create one {difficulty} Python exercise about {topic}.\n"
         "Keep the question focused on the topic.\n"
         "Create a self-contained programming challenge, not a tutorial or quiz.\n"
-        "For intermediate and advanced algorithm challenges, prefer a named function with\n"
-        "explicit parameters and a return value. The student may use any correct algorithm.\n"
+        "For any calculation with multiple steps, loops, branching, or algorithms, "
+        "use a named function with explicit parameters and a return value, even "
+        "at beginner difficulty. Students may use any correct algorithm.\n"
         "For function challenges, provide 3 to 6 function test cases, each with type=function,\n"
         "function_name, args (JSON array), and expected (JSON value). Include normal,\n"
         "boundary, and edge cases. All test cases must call the same named function.\n"
         "State the exact function signature and behavior in the instructions.\n"
-        "For simple print-based beginner challenges, use one output test with an\n"
-        "explicit expected_output and exact values in the instructions.\n"
+        "For simple literal assignment and print challenges, use one output test with "
+        "expected_output, exact values in the instructions, and concept checks "
+        "that enforce the assigned values and direct print calls.\n"
         "Do not require one particular algorithm unless the task explicitly asks for it.\n"
         "Never require a fixed output when students may choose their own values.\n"
         "Specify every required name, number, and string literally in the instructions.\n"
@@ -47,11 +49,13 @@ def generate_exercise(topic, difficulty):
         "test_cases: use 3 to 6 type=function tests for function challenges, all with the same "
         "function_name, and distinct args and expected JSON values. For beginner print "
         "challenges, use one type=output test with expected_output and required_concepts. "
-        "For beginner tasks requiring exact literal assignments, include variable_value "
-        "checks (type, name, value). For required arithmetic, include binary_operation "
-        "(type, name, operator, operands of two variable names) and print_variable "
-        "(type, name). Supported operators: add, subtract, multiply, divide, "
-        "floor_divide, modulo. Maximum five concept checks per output test.\n"
+        "For literal assignments, include variable_value (type, name, value) and "
+        "print_variable (type, name). For a single direct arithmetic assignment "
+        "result = left OP right, include binary_operation (type, name, operator, "
+        "operands of two variable names) and print_variable. Never use an output "
+        "test for nested or multi-step arithmetic; use function tests instead. "
+        "Supported operators: add, subtract, multiply, divide, floor_divide, "
+        "modulo. Maximum five concept checks per output test.\n"
         "hints: array of exactly three progressive hints\n"
         "Hint 1: small clue.\n"
         "Hint 2: detailed approach without full code.\n"
@@ -185,6 +189,8 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "Progress difficulty from simple (slot 1) to multi-step (slot 6), appropriate for the named lesson.\n"
         "Do not default to printing a greeting, assigning a string, or generic Python basics unless that is explicitly the lesson topic.\n"
         "Each slot must assess a distinct skill, algorithm, operation, constraint or reasoning pattern.\n"
+        "Use function tests for multi-step calculations even in early slots; "
+        "the function should be beginner-friendly when the lesson is beginner-level.\n"
         "Every question must have objectively verifiable requirements.\n"
         "For questions where students choose their own literal variable values, "
         "use type variable_print_types with variables in the required print order. "
@@ -210,17 +216,27 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         f"Return a JSON object with an exercises array containing exactly {count} objects.\n"
         "Each object must contain: title, instructions, starter_code, "
         "reference_solution, test_cases and hints.\n"
-        "Each exercise must have test_cases as an array containing exactly one object.\n"
+        "For literal assignments and simple direct printing, use one output or variable-print test.\n"
+        "For arithmetic, multi-step calculations, loops, branching, and algorithms, "
+        "prefer a named function with 3 to 6 distinct input/output tests. "
+        "State the exact function signature in the instructions; use type=function, "
+        "function_name, args (JSON array), expected (JSON value). "
+        "All tests must use the same function and include edge cases. "
+        "Students may implement any correct algorithm.\n"
         "For output tests include expected_output and required_concepts.\n"
-        "Each required_concepts item must contain exactly type and name.\n"
+        "Do not generate an output test for nested or multi-step arithmetic: "
+        "a single output cannot prove that the calculation is correct.\n"
+        "Each required_concepts item must use only the fields supported by its type.\n"
         "Supported types: variable_assignment, int_conversion, float_conversion, "
         "str_conversion, variable_value, binary_operation, print_variable. "
         "variable_value requires type, name, value (literal string, number or boolean). "
         "binary_operation requires type, name (result variable), operator "
         "(add, subtract, multiply, divide, floor_divide, modulo), and operands "
         "(exactly two variable names). print_variable requires type and name. "
-        "For specified literal assignments, include variable_value; for arithmetic "
-        "requirements, include binary_operation and print_variable. "
+        "For specified literal assignments, include variable_value and print_variable. "
+        "Use binary_operation only for a SINGLE direct assignment of the form "
+        "result = left OP right (two variable names). For nested arithmetic, "
+        "multiple operations or alternative valid algorithms, use function tests. "
         "Never use these checks for student-chosen personal values. "
         "Keep required_concepts at most five items.\n"
         "Use required_concepts: [] when no supported concept applies.\n"
@@ -232,8 +248,9 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
         "must assign that exact variable name and use it inside print().\n"
         "Never print a hardcoded value instead of the required variable.\n"
         "Check each reference_solution against its expected_output before responding.\n"
-        "For every question, mentally execute the reference solution and verify "
-        "that its printed output matches expected_output exactly.\n"
+        "For every question, calculate the expected results independently from "
+        "the instructions and compare them to the reference solution. "
+        "Check every function test, not only the first.\n"
         "Do not create questions about SyntaxError caused by invalid source syntax "
         "inside try blocks. Use catchable runtime exceptions instead.\n"
         "Prefer a clear, verifiable task with the complexity appropriate to the slot.\n"
@@ -311,8 +328,17 @@ def generate_lesson_exercises(lesson, slot, feedback='', count=3):
                     mode = validate_test_cases(tests)
                 except InvalidGradingSchema as error:
                     raise ExerciseGenerationError(f"Invalid test cases: {error}") from error
-                if mode not in ("output", "variable_print_types", "variable_print_template") or len(tests) != 1:
+                if mode not in ("output", "variable_print_types", "variable_print_template", "function"):
                     raise ExerciseGenerationError("Unsupported grading mode.")
+                if mode == "function":
+                    if not 3 <= len(tests) <= 6:
+                        raise ExerciseGenerationError("Function questions require 3 to 6 tests.")
+                    if len({case["function_name"] for case in tests}) != 1:
+                        raise ExerciseGenerationError("Function tests must target one function.")
+                    if len({json.dumps(case["args"], sort_keys=True) for case in tests}) != len(tests):
+                        raise ExerciseGenerationError("Function tests need distinct inputs.")
+                elif len(tests) != 1:
+                    raise ExerciseGenerationError("Print questions require one test.")
                 if mode == "output" and "required_concepts" not in tests[0]:
                     raise ExerciseGenerationError("Missing required_concepts.")
                 if mode == "output" and not tests[0]["expected_output"].strip():
