@@ -107,3 +107,11 @@ class StructuredConceptSchemaTests(SimpleTestCase):
         ]}]
         with self.assertRaises(InvalidGradingSchema):
             validate_test_cases(cases)
+
+    def test_function_type_and_calls_contract(self):
+        case = {"type": "function", "function_name": "convert", "args": ["21"],
+                "expected": [21], "expected_type": "tuple", "required_calls": ["int", "type"]}
+        self.assertEqual(validate_test_cases([case]), "function")
+        case["required_calls"] = ["eval"]
+        with self.assertRaises(InvalidGradingSchema):
+            validate_test_cases([case])

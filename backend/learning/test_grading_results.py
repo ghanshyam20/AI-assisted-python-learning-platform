@@ -34,3 +34,10 @@ class FunctionResultTests(SimpleTestCase):
     def test_missing_output(self):
         result = {"status_id": 3, "stdout": None}
         self.assertFalse(function_result_matches(result, 5))
+
+    def test_typed_tuple_and_list_are_distinct(self):
+        tuple_result = {"status_id": 3, "stdout": '{"__pylearn_result_type__":"tuple","value":["Sam","int"]}\n'}
+        list_result = {"status_id": 3, "stdout": '{"__pylearn_result_type__":"list","value":["Sam","int"]}\n'}
+        self.assertTrue(function_result_matches(tuple_result, ["Sam", "int"], "tuple"))
+        self.assertFalse(function_result_matches(list_result, ["Sam", "int"], "tuple"))
+        self.assertTrue(function_result_matches(list_result, ["Sam", "int"], "list"))

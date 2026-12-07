@@ -117,6 +117,17 @@ def validate_test_cases(test_cases):
                 names.add(name)
 
         elif mode == "function":
+            expected_type = case.get("expected_type")
+            if expected_type is not None and expected_type not in (
+                "tuple", "list", "dict", "str", "int", "float", "bool", "NoneType"
+            ):
+                raise InvalidGradingSchema("Unsupported expected return type.")
+            required_calls = case.get("required_calls", [])
+            if (not isinstance(required_calls, list)
+                or len(required_calls) > 5
+                or any(name not in ("int", "float", "str", "type") for name in required_calls)
+                or len(set(required_calls)) != len(required_calls)):
+                raise InvalidGradingSchema("Invalid required function calls.")
             if (
                 not isinstance(case.get("function_name"), str)
                 or not case["function_name"].isidentifier()

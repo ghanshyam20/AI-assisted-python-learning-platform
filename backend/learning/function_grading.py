@@ -26,5 +26,5 @@ def build_function_test_code(student_code, function_name, args):
         "    exec(compile(source, '<student>', 'exec'), namespace)\n"
         f"arguments = json.loads({encoded_args!r})\n"
         f"result = namespace[{function_name!r}](*arguments)\n"
-        "print(json.dumps(result))\n"
+        "print(json.dumps({'__pylearn_result_type__': type(result).__name__, 'value': result}))\n"
     )
