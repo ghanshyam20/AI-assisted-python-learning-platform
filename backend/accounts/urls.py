@@ -5,7 +5,7 @@ from .account_views import EmailChangeRequestView, EmailChangeConfirmView
 from .account_views import AccountDetailsView, PasswordChangeView, RevokeOtherSessionsView
 from django.urls import path
 
-from .user_management import ManagedUsersView
+from .user_management import ManagedUsersView, ManagedUserActivityView
 
 from .views import (
     CSRFTokenView,
@@ -33,4 +33,5 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     path("me/", CurrentUserView.as_view(), name="current-user"),
     path("manage/users/", ManagedUsersView.as_view(), name="managed-users"),
+    path("manage/users/<int:pk>/activity/", ManagedUserActivityView.as_view(), name="managed-user-activity"),
 ]

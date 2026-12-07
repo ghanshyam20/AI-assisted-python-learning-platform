@@ -16,6 +16,38 @@ type ManagedUser = {
 
 const USERS_ENDPOINT = "/api/auth/manage/users/";
 
+type StudentActivity = {
+  user: ManagedUser;
+  summary: {
+    xp: number;
+    current_streak: number;
+    longest_streak: number;
+    last_active_date: string | null;
+    lessons_with_activity: number;
+    generated_exercises: number;
+    coding_attempts: number;
+    passed_attempts: number;
+    completed_lesson_slots: number;
+    quiz_attempts: number;
+    completed_quizzes: number;
+    ai_tutor_questions: number;
+    ai_generation_requests: number;
+  };
+  recent_attempts: {
+    exercise_title: string;
+    lesson_title: string | null;
+    passed: boolean;
+    xp_awarded: number;
+    created_at: string;
+  }[];
+  recent_quizzes: {
+    lesson_title: string;
+    score: number;
+    completed: boolean;
+    created_at: string;
+  }[];
+};
+
 function displayName(user: ManagedUser): string {
   return `${user.first_name} ${user.last_name}`.trim() || user.email;
 }
@@ -47,6 +79,9 @@ export default function UserManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [activity, setActivity] = useState<StudentActivity | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
 
   // Abort obsolete requests when leaving the page or starting a refresh.
   // Django session cookies authenticate the request; staff access is enforced by Django.
@@ -97,6 +132,58 @@ export default function UserManagement() {
     );
   }, [users, search]);
   const selectedUser = users.find((user) => user.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (selectedId === null) {
+      setActivity(null);
+      setActivityError("");
+      setActivityLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setActivity(null);
+    setActivityError("");
+    setActivityLoading(true);
+
+    async function loadActivity() {
+      try {
+        const response = await fetch(
+          `/api/auth/manage/users/${selectedId}/activity/`,
+          {
+            credentials: "include",
+            signal: controller.signal,
+            headers: { Accept: "application/json" },
+          },
+        );
+
+        if (!response.ok) {
+          throw new Error(
+            response.status === 403
+              ? "Administrator access is required."
+              : `Unable to load student activity (HTTP ${response.status}).`,
+          );
+        }
+
+        const data: StudentActivity = await response.json();
+
+        if (!controller.signal.aborted) {
+          setActivity(data);
+        }
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          setActivityError(
+            reason instanceof Error ? reason.message : "Unable to load activity.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setActivityLoading(false);
+      }
+    }
+
+    void loadActivity();
+    return () => controller.abort();
+  }, [selectedId]);
 
   return (
     <section className="user-management">
@@ -201,6 +288,116 @@ export default function UserManagement() {
             <div><dt>Account Status</dt><dd>{selectedUser.is_active ? "Active" : "Inactive"}</dd></div>
             <div><dt>Joined</dt><dd>{formatDate(selectedUser.date_joined)}</dd></div>
           </dl>
+
+          {activityLoading && (
+            <p className="user-activity-message" role="status">
+              Loading student activity…
+            </p>
+          )}
+
+          {activityError && (
+            <p className="user-activity-message" role="alert">
+              {activityError}
+            </p>
+          )}
+
+          {activity && activity.user.id === selectedUser.id && (
+            <div className="user-activity">
+              <h3>Learning Overview</h3>
+
+              <div className="user-activity-stats">
+                {[
+                  ["Total XP", activity.summary.xp],
+                  ["Current Streak", activity.summary.current_streak],
+                  ["Longest Streak", activity.summary.longest_streak],
+                  ["Lessons with Activity", activity.summary.lessons_with_activity],
+                  ["Generated Exercises", activity.summary.generated_exercises],
+                  ["Coding Attempts", activity.summary.coding_attempts],
+                  ["Passed Attempts", activity.summary.passed_attempts],
+                  ["Completed Lesson Slots", activity.summary.completed_lesson_slots],
+                  ["Quiz Attempts", activity.summary.quiz_attempts],
+                  ["Completed Quizzes", activity.summary.completed_quizzes],
+                  ["AI Tutor Questions", activity.summary.ai_tutor_questions],
+                  ["AI Generation Requests", activity.summary.ai_generation_requests],
+                ].map(([label, value]) => (
+                  <div className="user-activity-stat" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+              </div>
+
+              <p>
+                Last recorded learning date:{" "}
+                {activity.summary.last_active_date
+                  ? formatDate(activity.summary.last_active_date)
+                  : "Not available"}
+              </p>
+
+              <h3>Recent Coding Attempts</h3>
+              {activity.recent_attempts.length === 0 ? (
+                <p>No coding attempts recorded.</p>
+              ) : (
+                <div className="user-table-scroll">
+                  <table className="user-table">
+                    <thead>
+                      <tr>
+                        <th>Exercise</th>
+                        <th>Lesson</th>
+                        <th>Result</th>
+                        <th>XP</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activity.recent_attempts.map((attempt, index) => (
+                        <tr key={`${attempt.created_at}-${index}`}>
+                          <td>{attempt.exercise_title}</td>
+                          <td>{attempt.lesson_title || "Independent Practice"}</td>
+                          <td>{attempt.passed ? "Passed" : "Failed"}</td>
+                          <td>{attempt.xp_awarded}</td>
+                          <td>{formatDate(attempt.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <h3>Recent Quiz Attempts</h3>
+              {activity.recent_quizzes.length === 0 ? (
+                <p>No quiz attempts recorded.</p>
+              ) : (
+                <div className="user-table-scroll">
+                  <table className="user-table">
+                    <thead>
+                      <tr>
+                        <th>Lesson</th>
+                        <th>Score</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activity.recent_quizzes.map((quiz, index) => (
+                        <tr key={`${quiz.created_at}-${index}`}>
+                          <td>{quiz.lesson_title}</td>
+                          <td>{quiz.completed ? `${quiz.score}/10` : "—"}</td>
+                          <td>{quiz.completed ? "Completed" : "In Progress"}</td>
+                          <td>{formatDate(quiz.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <p className="user-activity-note">
+                Learning activity is based on saved exercises, quizzes, and AI tutor
+                interactions. Individual lesson-page visits are not tracked.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

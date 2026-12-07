@@ -234,3 +234,51 @@
     grid-template-columns: 1fr;
   }
 }
+/* Student activity details within the existing user details card. */
+.user-activity {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid #E1E7F0;
+}
+
+.user-activity h3 {
+  margin: 24px 0 16px;
+  font-size: 17px;
+}
+
+.user-activity-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+}
+
+.user-activity-stat {
+  padding: 16px;
+  border: 1px solid #E1E7F0;
+  border-radius: 10px;
+  background: #F8FAFD;
+}
+
+.user-activity-stat span {
+  display: block;
+  color: #66758B;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.user-activity-stat strong {
+  display: block;
+  margin-top: 7px;
+  color: #17243B;
+  font-size: 23px;
+}
+
+.user-activity-message {
+  margin-top: 24px;
+}
+
+.user-activity-note {
+  padding-top: 14px;
+  border-top: 1px solid #E1E7F0;
+  font-size: 12px;
+}
