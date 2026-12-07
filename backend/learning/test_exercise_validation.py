@@ -132,3 +132,14 @@ class GeneratedCalculationContractTests(SimpleTestCase):
         }
         self.assertTrue(validate_reference_solution(exercise))
         grade.assert_called_once()
+
+    @patch("learning.exercise_validation.grade_lesson_code", return_value=True)
+    def test_discards_conversion_rejected(self, grade):
+        exercise = {
+            "instructions": "Convert height_text to float and return the age next year.",
+            "reference_solution": "def solve(age_text, height_text):\n    age = int(age_text)\n    height = float(height_text)\n    return age + 1",
+            "test_cases": [{"type": "function", "function_name": "solve", "args": ["30", "1.75"], "expected": 31}],
+        }
+        with self.assertRaisesRegex(ExerciseValidationError, "discarded"):
+            validate_reference_solution(exercise)
+        grade.assert_not_called()

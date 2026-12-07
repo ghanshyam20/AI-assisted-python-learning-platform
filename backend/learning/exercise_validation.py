@@ -84,6 +84,47 @@ def validate_reference_solution(exercise):
                 "Arithmetic output test lacks an enforceable operation check."
             )
 
+    if mode == "function":
+        # A reference solution must implement every declared teaching objective.
+        required_calls = set().union(*(set(case.get("required_calls", [])) for case in tests))
+        if required_calls:
+            try:
+                tree = ast.parse(solution)
+            except SyntaxError as error:
+                raise ExerciseValidationError("Reference solution has invalid syntax.") from error
+            calls = {
+                node.func.id for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            }
+            if not required_calls.issubset(calls):
+                raise ExerciseValidationError("Reference solution lacks required conversions or type checks.")
+
+        # Reject discarded conversions: a required conversion whose result is
+        # never used cannot be verified through function outputs.
+        try:
+            solution_tree = ast.parse(solution)
+        except SyntaxError as error:
+            raise ExerciseValidationError("Reference solution has invalid syntax.") from error
+        for node in ast.walk(solution_tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for statement in node.body:
+                if not isinstance(statement, ast.Assign) or len(statement.targets) != 1:
+                    continue
+                if not isinstance(statement.targets[0], ast.Name):
+                    continue
+                value = statement.value
+                if not (isinstance(value, ast.Call) and isinstance(value.func, ast.Name)
+                        and value.func.id in ("int", "float", "str")):
+                    continue
+                name = statement.targets[0].id
+                uses = sum(isinstance(item, ast.Name) and item.id == name
+                           and isinstance(item.ctx, ast.Load) for item in ast.walk(node))
+                if not uses:
+                    raise ExerciseValidationError(
+                        "A converted value is discarded; make every required operation observable."
+                    )
+
     try:
         passed = grade_lesson_code(solution, tests)
     except (AssessmentConfigurationError, Judge0Error) as error:

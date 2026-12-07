@@ -282,6 +282,19 @@ def grade_lesson_code(code, test_cases):
         )
 
     if mode == "function":
+        # Enforce explicit teaching objectives independently of returned values.
+        required_calls = set().union(*(set(case.get("required_calls", [])) for case in test_cases))
+        if required_calls:
+            try:
+                tree = ast.parse(code)
+            except SyntaxError:
+                return False
+            calls = {
+                node.func.id for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            }
+            if not required_calls.issubset(calls):
+                return False
         for case in test_cases:
             test_program = build_function_test_code(
                 code,
@@ -292,7 +305,7 @@ def grade_lesson_code(code, test_cases):
             result = execute_python(test_program)
 
             if not function_result_matches(
-                result, case["expected"]
+                result, case["expected"], case.get("expected_type")
             ):
                 return False
 

@@ -13,6 +13,20 @@ from .assessment_grader import (
 class AssessmentGraderTests(SimpleTestCase):
 
     @patch("learning.assessment_grader.execute_python")
+    def test_function_requires_explicit_teaching_calls(self, execute):
+        execute.return_value = {"status_id": 3, "stdout": '{"__pylearn_result_type__":"tuple","value":["Sam","int","Age next year: 31"]}\n'}
+        tests = [{"type": "function", "function_name": "convert_and_describe",
+                  "args": ["Sam", "30", "1.75"],
+                  "expected": ["Sam", "int", "Age next year: 31"],
+                  "expected_type": "tuple", "required_calls": ["int", "float", "type"]}]
+        wrong = 'def convert_and_describe(name, age_text, height_text):\n    age = int(age_text)\n    return name, "int", f"Age next year: {age + 1}"'
+        self.assertFalse(grade_lesson_code(wrong, tests))
+        self.assertEqual(execute.call_count, 0)
+        right = 'def convert_and_describe(name, age_text, height_text):\n    age = int(age_text)\n    height = float(height_text)\n    return name, type(age).__name__, f"Age next year: {age + 1}"'
+        self.assertTrue(grade_lesson_code(right, tests))
+
+
+    @patch("learning.assessment_grader.execute_python")
     def test_print_variable_requires_direct_print(self, execute):
         execute.return_value = {"status_id": 3, "stdout": "20\n"}
         cases = [{
