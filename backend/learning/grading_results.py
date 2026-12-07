@@ -1,6 +1,7 @@
 """Compare results returned by isolated Python assessments."""
 
 import json
+import math
 
 
 def function_result_matches(result, expected, expected_type=None):
@@ -31,5 +32,12 @@ def function_result_matches(result, expected, expected_type=None):
     # Python considers True == 1, but JSON booleans and numbers differ.
     if type(actual) is not type(expected):
         return False
+
+    if type(actual) is float:
+        return (
+            math.isfinite(actual)
+            and math.isfinite(expected)
+            and math.isclose(actual, expected, rel_tol=1e-12, abs_tol=1e-12)
+        )
 
     return actual == expected
