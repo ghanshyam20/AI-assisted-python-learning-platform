@@ -110,7 +110,7 @@ def execute_rapidapi_python(code, stdin=""):
                 "memory_limit": 128000,
                 "enable_network": False,
             },
-            timeout=15,
+            timeout=5,
         )
         response.raise_for_status()
         submission = response.json()
@@ -118,15 +118,15 @@ def execute_rapidapi_python(code, stdin=""):
         if not isinstance(token, str) or not token:
             raise Judge0Error("Judge0 did not return a submission token.")
 
-        for attempt in range(20):
+        for attempt in range(8):
             if attempt:
-                time.sleep(0.75)
+                time.sleep(0.5)
 
             response = requests.get(
                 f"{base_url}/submissions/{urllib.parse.quote(token, safe='')}",
                 params={"base64_encoded": "false"},
                 headers=headers,
-                timeout=15,
+                timeout=5,
             )
             response.raise_for_status()
             result = response.json()
