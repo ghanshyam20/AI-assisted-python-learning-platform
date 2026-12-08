@@ -681,14 +681,12 @@ export function LessonPage() {
         </>
       )}
 
-      {!generatedExercise && (
-        <div id="lesson-ai-assistant">
-          <LessonAIAssistant
-            slug={slug || ''}
-            pageId={hasPages ? pages[pageIndex]?.id : undefined}
-          />
-        </div>
-      )}
+      <div id="lesson-ai-assistant">
+        <LessonAIAssistant
+          slug={slug || ''}
+          pageId={hasPages ? pages[pageIndex]?.id : undefined}
+        />
+      </div>
       {showPractice && (<>
       {(
         <section id="lesson-practice" aria-label="Lesson coding exercise" style={{ marginTop: 28 }}>
